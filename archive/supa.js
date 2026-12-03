@@ -4,7 +4,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
    Hand-written rather than pulling in supabase-js so the offline cache stays small and
    the app has no CDN dependency to fail on a bad signal. */
 
-const SESSION_KEY = 'policy-prep-session';
+const SESSION_KEY = 'pptest-session';
 const DEVICE_KEY = 'policy-prep-device';
 
 /* This phone's identity, minted once on first run. The server compares it to

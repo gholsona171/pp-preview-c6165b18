@@ -3,7 +3,9 @@
    app's own viewer (pdfview.js). Narration plays through audio.js where the part has it. */
 
 import { href, loadReading, sourcePdf } from './data.js';
-import { overview, groupParts, policyInfo, startSession, stateOf, one, many, count } from './model.js';
+import { overview, groupParts, policyInfo, stateOf, one, many, count } from './model.js';
+import { beginTest } from './quiz.js';
+import { switches, markRead } from './prefs.js';
 import { esc, statusText, plural } from './view.js';
 import { partRow } from './study.js';
 import { mountAudio } from './audio.js';
@@ -72,6 +74,7 @@ export async function renderReadPolicy(el, course, id, go) {
     ? '<button class="btn" id="resume">Resume paused test</button>'
     : info.status === 'focus' ? `<button class="btn" id="start">Start test · ${plural(info.count, 'question')}</button>`
     : info.status === 'passed' ? `<button class="btn ghost" id="start">Revise · ${plural(info.count, 'question')}</button>`
+    : info.status === 'open' ? `<button class="btn ghost" id="start">Start test · ${plural(info.count, 'question')}</button>`
     : info.status === 'locked' ? `<div class="meta small">Locked until the ${word} before it is passed. Reading is open.</div>`
     : `<div class="meta small">Questions for this ${word} are still being written.</div>`;
 
@@ -90,14 +93,16 @@ export async function renderReadPolicy(el, course, id, go) {
   const on = (bid, fn) => { const b = el.querySelector(`#${bid}`); if (b) b.onclick = fn; };
   on('back', () => go(href(spec, 'read')));
   on('resume', () => go(href(spec, 'test')));
-  on('start', () => { if (startSession(course, info.status === 'passed' ? id : null)) go(href(spec, 'test')); });
+  on('start', () => beginTest(course, id, go));
+  markRead(spec, id);   // opened once: require_read_first is satisfied for this part
   mountAudio(el.querySelector('#audioslot'), spec, p);
 
   const here = location.hash;
   const [text, pdf] = await Promise.all([loadReading(spec, id), sourcePdf(spec, id).catch(() => null)]);
   if (location.hash !== here) return undefined;
   const slot = el.querySelector('#pdfslot');
-  if (pdf) {
+  // The owner's show_pdf switch hides the original documents (pwa applySettings, app.js:1307).
+  if (pdf && switches().show_pdf !== false) {
     slot.innerHTML = `<a class="btn ghost wide" id="pdf" href="${esc(href(spec, 'pdf', id))}"
       style="text-decoration:none">${esc(pdf.label)}</a>`;
   } else slot.remove();

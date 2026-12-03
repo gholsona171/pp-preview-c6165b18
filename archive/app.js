@@ -19,7 +19,7 @@ const OUTDATED = new Set(['102-12', '201-01', '201-04', '202-01', '202-03', '203
    in a basement with no signal behaves exactly like one on wifi. Sync then reconciles
    with the server, which is the truth once it has been reached. */
 
-const KEY = 'policy-prep-v1';
+const KEY = 'pptest-archive-v1';
 const $ = (id) => document.getElementById(id);
 const show = (id) => $(id).classList.remove('hide');
 const hide = (id) => $(id).classList.add('hide');
@@ -607,7 +607,7 @@ function openReading(id) {
    phone so every later listen costs no data, and played through MediaSession
    so the lock screen shows the policy and its controls. */
 
-const AUDIO_CACHE = 'policy-prep-audio-v2';   // sw.js reads this same cache by name
+const AUDIO_CACHE = 'pptest-archive-audio-v2';   // sw.js reads this same cache by name
 const AUDIO_KEEP = 12;   // most-recent policies kept on the phone (~60 MB)
 let audioUrl = null;     // the object URL currently loaded into the element
 
@@ -646,15 +646,15 @@ async function cachedAudio(id) {
   return res;
 }
 // The first audio cache was keyed outside the app's scope; nothing reads it now.
-caches.delete('policy-prep-audio-v1').catch(() => {});
+caches.delete('pptest-archive-audio-v1').catch(() => {});
 
 /** Oldest listens leave the phone first, so 80 policies can never quietly
     eat half a gigabyte of somebody's storage. */
 async function trimAudioCache(cache) {
   try {
-    const order = JSON.parse(localStorage.getItem('policy-prep-audio-lru') || '[]');
+    const order = JSON.parse(localStorage.getItem('pptest-archive-audio-lru') || '[]');
     const fresh = [...new Set([reading, ...order])].slice(0, AUDIO_KEEP);
-    localStorage.setItem('policy-prep-audio-lru', JSON.stringify(fresh));
+    localStorage.setItem('pptest-archive-audio-lru', JSON.stringify(fresh));
     for (const req of await cache.keys()) {
       const name = req.url.split('/').pop();
       const id = name.replace(/\.mp3(\?.*)?$/, '');
@@ -1008,7 +1008,7 @@ function startSection(id) {
   start(id === focusId ? null : id);
 }
 
-const READ_KEY = 'policy-prep-read';
+const READ_KEY = 'pptest-archive-read';
 const readSet = () => { try { return JSON.parse(localStorage.getItem(READ_KEY)) || []; } catch { return []; } };
 const hasRead = (id) => readSet().includes(id);
 function markRead(id) {
@@ -1235,7 +1235,7 @@ function settings() {
    are about how one person wants to use the app and nobody else is affected by
    them. The master's switches remain the default; these override for this
    account on this device. */
-const PREFS_KEY = 'policy-prep-prefs';
+const PREFS_KEY = 'pptest-prefs';
 function prefs() {
   try { return { speak: null, unlockAll: false, formats: {}, ...JSON.parse(localStorage.getItem(PREFS_KEY)) }; }
   catch { return { speak: null, unlockAll: false, formats: {} }; }
@@ -1296,8 +1296,8 @@ function obeyMinBuild() {
   const floor = Number(store.settings?.min_build) || 0;
   if (floor <= BUILD || !navigator.onLine) return;
   try {
-    if (sessionStorage.getItem('policy-prep-forced') === String(floor)) return;
-    sessionStorage.setItem('policy-prep-forced', String(floor));
+    if (sessionStorage.getItem('pptest-archive-forced') === String(floor)) return;
+    sessionStorage.setItem('pptest-archive-forced', String(floor));
   } catch { return; }
   navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {});
   location.reload();
@@ -2008,7 +2008,7 @@ function reportError(message, stack) {
 }
 window.addEventListener('error', (e) => reportError(e.message, e.error?.stack));
 window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.message ?? e.reason, e.reason?.stack));
-sessionStorage.removeItem('policy-prep-recovered');
+sessionStorage.removeItem('pptest-archive-recovered');
 
 if (signedIn()) {
   claimThisDevice();   // no await: the server enforces regardless; this just explains

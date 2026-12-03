@@ -4,9 +4,10 @@
    pillar from the Read screen (each pillar is its own document on the server). */
 
 import { href } from './data.js';
-import { overview, groupParts, startSession, titleOf, stateOf, one, count, CONFIG } from './model.js';
+import { overview, groupParts, titleOf, stateOf, one, count } from './model.js';
+import { passMark } from './prefs.js';
 import { esc, ring, statusText } from './view.js';
-import { endSession } from './quiz.js';
+import { endSession, beginTest } from './quiz.js';
 
 /** One part as a tappable row: title (and pages for a book) on the left, state on the right. */
 export function partRow(i) {
@@ -33,7 +34,7 @@ export function renderStudy(el, course, go) {
     : focus ? `<div class="card focus">
       <div class="label">Up next</div>
       <div class="card-big">${esc(focus.title)}</div>
-      <div class="meta2">${focus.count} ${focus.count === 1 ? 'question' : 'questions'}${focus.detail ? ` · ${esc(focus.detail)}` : ''} · ${CONFIG.PASS_PCT}% unlocks the next</div>
+      <div class="meta2">${focus.count} ${focus.count === 1 ? 'question' : 'questions'}${focus.detail ? ` · ${esc(focus.detail)}` : ''} · ${passMark()}% unlocks the next</div>
       ${focus.stats.answered ? `<div class="meta small" style="margin-top:6px">${esc(focus.gate.reason)}</div>` : ''}
       <div class="row" style="margin-top:14px">
         <button class="btn" id="startfocus">Start test</button>
@@ -73,7 +74,7 @@ export function renderStudy(el, course, go) {
   on('switch', () => go('#/'));
   on('resume', () => go(href(spec, 'test')));
   on('endnow', () => endSession(course, go));
-  on('startfocus', () => { if (startSession(course)) go(href(spec, 'test')); });
+  on('startfocus', () => beginTest(course, null, go));
   on('readfocus', () => go(href(spec, 'read', focus.id)));
   el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => go(href(spec, 'read', b.dataset.open)); });
 }

@@ -5,30 +5,16 @@
    in the Night Shift look instead of pwa's #auth / #newpass markup.
 
    Sign-up shows only when the build allows it (config ALLOW_SIGNUP: prod yes, test no)
-   AND the owner's switch app_settings.allow_self_signup is not false. That switch is
-   read (never written) on every sync and kept on the phone, because the table is only
-   readable once signed in; like pwa, a phone that has never seen it shows the button. */
+   AND the owner's switch app_settings.allow_self_signup is not false (prefs.js reads
+   it, never writes it); like pwa, a phone that has never seen it shows the button. */
 
-import { signIn, signUp, changePassword, rpc, db } from './supa.js';
-import { NS, TEST_COPY, ALLOW_SIGNUP } from './config.js';
+import { signIn, signUp, changePassword, rpc } from './supa.js';
+import { TEST_COPY, ALLOW_SIGNUP } from './config.js';
+import { switches } from './prefs.js';
 import { claimThisDevice, MSG_KEY } from './auth.js';
 import { esc } from './view.js';
 
-const SWITCH_KEY = `${NS}signup-switch`;
-
-/** Reads the owner's sign-up switch (read only) and keeps it for the sign-in screen. */
-export async function pullSignupSwitch() {
-  if (!ALLOW_SIGNUP) return;
-  try {
-    const rows = await db('app_settings?select=allow_self_signup&limit=1');
-    if (Array.isArray(rows) && rows[0]) localStorage.setItem(SWITCH_KEY, JSON.stringify(rows[0].allow_self_signup));
-  } catch { /* keep what we had */ }
-}
-
-function signupShown() {
-  if (!ALLOW_SIGNUP) return false;
-  try { return JSON.parse(localStorage.getItem(SWITCH_KEY)) !== false; } catch { return true; }
-}
+const signupShown = () => ALLOW_SIGNUP && switches().allow_self_signup !== false;
 
 const NO_FIX = 'autocapitalize="none" autocorrect="off" spellcheck="false"';
 

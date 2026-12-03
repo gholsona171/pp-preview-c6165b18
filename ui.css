@@ -19,6 +19,13 @@
   --head: 'Space Grotesk', system-ui, sans-serif;
   --body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --tabh: 72px;
+  /* The phone's safe areas (viewport-fit=cover in index.html): the status bar / notch on
+     top, the home indicator below, the rounded corners in landscape. Every edge of the
+     layout reads these, never env() directly, so one place decides them. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -30,14 +37,17 @@ button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-c
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
+/* Everything starts below the status bar: at rest no title, back button or state pill
+   ever sits under the phone's own blurred status area. */
 #app {
-  max-width: 560px; margin: 0 auto; min-height: 100vh; background: var(--app);
+  max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; background: var(--app);
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; position: relative;
+  padding-top: var(--sat);
 }
 @media (max-width: 560px) { #app { border: 0; } }
-main { flex: 1; padding: 0 20px 24px; min-width: 0; }
-main.with-tabs { padding-bottom: calc(var(--tabh) + 28px + env(safe-area-inset-bottom)); }
+main { flex: 1; padding: 0 max(20px, var(--sar)) calc(24px + var(--sab)) max(20px, var(--sal)); min-width: 0; }
+main.with-tabs { padding-bottom: calc(var(--tabh) + 28px + var(--sab)); }
 
 /* headings */
 .eyebrow { font-family: var(--head); font-size: 15px; font-weight: 500; color: var(--teal);
@@ -125,7 +135,7 @@ button.prow:disabled { opacity: 1; }
 .feedback b.no { color: var(--warn); }
 .cite { font-style: italic; color: var(--mute); margin-top: 6px; }
 .qscreen { display: flex; flex-direction: column; }
-.qfoot { margin-top: auto; position: sticky; bottom: 0; padding: 12px 0 calc(20px + env(safe-area-inset-bottom)); display: flex; gap: 10px;
+.qfoot { margin-top: auto; position: sticky; bottom: 0; padding: 12px 0 calc(20px + var(--sab)); display: flex; gap: 10px;
   background: linear-gradient(transparent, var(--app) 30%); }
 .iconbtn { width: 54px; height: 54px; flex-shrink: 0; border-radius: 16px; border: 1px solid var(--line2); background: var(--card);
   color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
@@ -133,7 +143,7 @@ button.prow:disabled { opacity: 1; }
 
 /* tab bar */
 nav.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 10;
-  display: flex; justify-content: space-around; padding: 10px 8px calc(14px + env(safe-area-inset-bottom));
+  display: flex; justify-content: space-around; padding: 10px max(8px, var(--sar)) calc(14px + var(--sab)) max(8px, var(--sal));
   background: var(--bar); border-top: 1px solid var(--line); font-size: 12px; }
 nav.tabs a { text-decoration: none; color: var(--mute); display: flex; flex-direction: column; align-items: center; gap: 4px;
   min-width: 64px; min-height: 48px; justify-content: center; }
@@ -194,3 +204,13 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
 .pdfpages { margin: 12px 0; }
 .pdfpages img { display: block; width: 100%; height: auto; background: #fff; border-radius: 8px; margin-bottom: 10px; }
 #authform input { font-size: 16px; }
+/* settings switches */
+.toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 52px;
+  padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line2); background: var(--app); color: var(--text);
+  font-size: 15px; text-align: left; }
+.toggle .sw { flex-shrink: 0; width: 44px; height: 26px; border-radius: 13px; background: var(--line2); position: relative; }
+.toggle .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px;
+  background: var(--dim); transition: left .15s; }
+.toggle[aria-pressed="true"] { border-color: var(--teal-line); }
+.toggle[aria-pressed="true"] .sw { background: var(--teal-bg); }
+.toggle[aria-pressed="true"] .sw::after { left: 21px; background: var(--teal); }

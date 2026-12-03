@@ -23,7 +23,7 @@
    losing it is never data loss; the next sync refills it. Progress stays in
    localStorage, where it is small, synchronous and written on every single answer. */
 
-const DB_NAME = 'policy-prep';
+const DB_NAME = 'pptest-archive';
 const DB_VERSION = 1;
 const STORE = 'content';
 const RECORD = 'current';

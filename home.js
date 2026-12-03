@@ -1,7 +1,7 @@
 /* Home screen: Archive (the live app as it is today, in archive/), Updated, and the
    three books. Book 1 opens its own Study screen; Books 2 and 3 are coming soon.
-   At the foot: who is signed in, the build, the last sync, Account & settings, and Sign
-   out. Account & settings opens archive/, where the live app's Settings (password,
+   At the foot: who is signed in, the build, the last sync, Study settings (settings.js),
+   Account & settings, and Sign out. Account & settings opens archive/, where the live app's Settings (password,
    preferences, master tools) live; it shares this sign-in in prod. pwa has no address
    for its Settings screen (it is opened from the corner menu), so the link lands on the
    archive's home with that menu in the corner. */
@@ -63,7 +63,8 @@ export async function renderHome(el) {
     <div class="card" style="margin-top:22px">
       <div class="meta small">Signed in as <span class="strong">${esc(currentEmail() ?? '')}</span></div>
       <div class="meta small" style="margin-top:4px">${esc(APP_VERSION)}${status.text ? ` · ${esc(status.text)}` : ''}</div>
-      <a class="btn quiet wide" href="archive/" style="margin-top:12px;text-decoration:none">Account &amp; settings</a>
+      <a class="btn quiet wide" href="#/settings" style="margin-top:12px;text-decoration:none">Study settings</a>
+      <a class="btn quiet wide" href="archive/" style="margin-top:10px;text-decoration:none">Account &amp; settings</a>
       <button class="btn quiet wide" id="signout" style="margin-top:10px">Sign out</button>
     </div>
     ${TEST_COPY ? '<div class="note-staged">Private test copy. Progress here is saved to your account for the new courses only.</div>' : ''}`;

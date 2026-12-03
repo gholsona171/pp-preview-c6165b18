@@ -3,13 +3,14 @@
    The sign-in screen and the temporary-password wall are in signin.js.
 
    Wiping: every key this build owns starts with NS; the device id is shared on purpose
-   and is never wiped. Only the prod build (WIPE_LEGACY) also clears the archive side's
-   copy of the account, because there the two share one sign-in. The test copy never
-   touches the live app's storage. The page is then reloaded, so nothing of the old
+   and is never wiped. The archive side's copy of the account (config ARCHIVE) is cleared
+   too, because both sides share one sign-in: in prod that is the live app's storage, in
+   the test copy the test archive's own pptest-archive-* storage, so the test copy never
+   touches the live app's data. The page is then reloaded, so nothing of the old
    account survives in memory either; the reason rides across in sessionStorage. */
 
 import { signOut, rpc, db, deviceId, deviceLabel } from './supa.js';
-import { NS, BUILD, WIPE_LEGACY, LEGACY, AUDIO_CACHE } from './config.js';
+import { NS, BUILD, ARCHIVE, AUDIO_CACHE, PREFS_KEY } from './config.js';
 import { clearAllContent } from './content-cache.js';
 
 /** Where the reason for a sign-out waits across the reload (read by signin.js). */
@@ -20,16 +21,17 @@ async function wipeLocal() {
     const mine = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(NS)) mine.push(k);
+      // Personal settings stay, as in pwa (its sign-out keeps policy-prep-prefs too).
+      if (k && k.startsWith(NS) && k !== PREFS_KEY) mine.push(k);
     }
     mine.forEach((k) => localStorage.removeItem(k));
-    if (WIPE_LEGACY) LEGACY.localStorage.forEach((k) => localStorage.removeItem(k));
+    ARCHIVE.localStorage.forEach((k) => localStorage.removeItem(k));
   } catch { /* storage refused: nothing was kept either */ }
   await clearAllContent().catch(() => {});
-  if (WIPE_LEGACY) await clearAllContent(LEGACY.indexedDB).catch(() => {});
+  await clearAllContent(ARCHIVE.indexedDB).catch(() => {});
   if ('caches' in window) {
     await caches.delete(AUDIO_CACHE).catch(() => {});
-    if (WIPE_LEGACY) await caches.delete(LEGACY.audioCache).catch(() => {});
+    await caches.delete(ARCHIVE.audioCache).catch(() => {});
   }
 }
 

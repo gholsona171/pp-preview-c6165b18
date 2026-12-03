@@ -49,6 +49,7 @@ export function statusText(info) {
   }
   if (info.status === 'focus') return 'In focus';
   if (info.status === 'reading') return 'Reading only';
+  if (info.status === 'open') return 'Open';   // "study any section" is on
   return 'Locked';
 }
 

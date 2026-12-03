@@ -14,10 +14,10 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, NS, AUDIO_CACHE, BUILD } from './confi
 import { authToken } from './supa.js';
 import { ICONS } from './view.js';
 import { reportError } from './report.js';
+import { prefs, setPref } from './prefs.js';   // audioSpeed and audioPos, in pwa's prefs shape
 
 const KEEP = 12;                       // most-recent narrations kept on the phone
 const LRU_KEY = `${NS}audio-lru`;
-const PREFS_KEY = `${NS}prefs`;
 const SPEEDS = [1, 1.25, 1.5, 0.75];
 const SKIP_BACK = 15;
 const SKIP_FWD = 30;
@@ -39,8 +39,6 @@ let audioTrace = [];
 let audioT0 = 0;
 const trace = (step) => { audioTrace.push(`${Math.round(performance.now() - audioT0)}ms ${step}`); };
 
-function prefs() { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; } }
-function setPref(k, v) { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), [k]: v })); } catch { /* not kept */ } }
 const speed = () => SPEEDS[Number(prefs().audioSpeed) || 0] ?? 1;
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const keyOf = (spec, p) => `${spec.id}/${p.id}`;

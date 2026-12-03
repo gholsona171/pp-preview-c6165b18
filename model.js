@@ -2,8 +2,9 @@
    byte-for-byte copy of pwa/engine.js that the build checks). Nothing here decides anything the engine decides.
    Every function takes the course (data.js loadCourse) and works on that course's own store. */
 
-import { buildSession, gate, coverage, leeches, policyStats, CONFIG } from './engine.js';
+import { buildSession, gate, leeches, policyStats, CONFIG } from './engine.js';
 import { storeFor } from './store.js';
+import { passMark, unlockedAll } from './prefs.js';
 
 export { CONFIG };
 
@@ -69,15 +70,15 @@ export function policyInfo(course, id, focus = focusId(course)) {
   const state = stateOf(course);
   const bank = course.banks[id];
   const items = course.items[id];
-  const g = gate(id, items, state.progress, bank);
+  // The personal pass mark goes into the gate exactly as pwa passes it (app.js:221).
+  const g = gate(id, items, state.progress, bank, false, passMark());
   const passed = !!state.passed[id];
   const status = !hasQuestions(course, id) ? 'reading'
-    : passed ? 'passed' : id === focus ? 'focus' : 'locked';
+    : passed ? 'passed' : id === focus ? 'focus' : unlockedAll() ? 'open' : 'locked';
   return {
     id, title: titleOf(course, id), detail: course.policies.find((p) => p.id === id)?.detail ?? '',
     status, gate: g, passedRec: state.passed[id] ?? null,
     count: bank?.questions?.length ?? 0,
-    cov: coverage(items, bank),
     stats: policyStats(id, items, bank, state.progress),
     leeches: leeches(items, state.progress),
   };
@@ -102,10 +103,12 @@ export function overview(course) {
 
 /* ------------------------------------------------------------- sessions */
 
-/** Builds a session on the engine's rules. focus: a passed part to revise, or null for the one in focus. */
-export function startSession(course, focus = null) {
+/** Builds a session on the engine's rules. focus: a passed part to revise, or null for the
+    one in focus; allowUnpassed (the personal "study any section" switch) lets focus be
+    any part, as pwa start(id, true) does. */
+export function startSession(course, focus = null, allowUnpassed = false) {
   const state = stateOf(course);
-  const built = buildSession(engineView(course), Date.now(), focus);
+  const built = buildSession(engineView(course), Date.now(), focus, { allowUnpassed });
   if (!built.questions.length) return null;
   state.open = { ...built, i: 0, right: 0, answered: 0, choice: null, savedAt: Date.now() };
   saveOf(course);
@@ -159,7 +162,9 @@ export function finishSession(course) {
     id: `s${Date.now()}`, at: Date.now(), currentId: S.currentId, currentCount: current.length,
     asked: S.answered, right, pct,
   });
-  const g = gate(S.currentId, course.items[S.currentId], state.progress, course.banks[S.currentId]);
+  // The personal pass mark, as pwa finish() (app.js:1164); the pass keeps the score and
+  // the mark it was cleared with (synced as pass_pct / pass_mark).
+  const g = gate(S.currentId, course.items[S.currentId], state.progress, course.banks[S.currentId], false, passMark());
   const newlyPassed = g.passed && !state.passed[S.currentId];
   if (newlyPassed) state.passed[S.currentId] = { at: Date.now(), pct: g.bestPct, mark: g.mark };
   saveOf(course);

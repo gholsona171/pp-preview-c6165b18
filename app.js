@@ -1,4 +1,5 @@
 /* Shell: sign-in gate, hash routes, tab bar, mock exam host, sync and updates.
+   #/settings: this person's own study settings (from Home and every Progress tab).
    Updated side: #/ home · #/study · #/test · #/result · #/exam · #/read · #/read/<id> · #/pdf/<id> · #/progress
    A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
      (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress).
@@ -18,12 +19,15 @@ import { storeFor, mockKey } from './store.js';
 import { signedIn } from './supa.js';
 import { syncAll, kick } from './sync.js';
 import { claimThisDevice, enforceAccess, obeyMinBuild } from './auth.js';
-import { renderSignIn, tempPasswordWall, pullSignupSwitch } from './signin.js';
+import { renderSignIn, tempPasswordWall } from './signin.js';
+import { pullSwitches } from './prefs.js';
+import { renderSettings } from './settings.js';
 import './report.js';   // uncaught errors to client_errors, as pwa does
 
 const root = document.getElementById('app');
 let stopPage = null;   // the exam clock or a PDF drawing of the screen being left
 let routing = false;   // false while the sign-in screen or the password wall is up
+let lastHash = '#/';   // where Settings goes back to
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
@@ -59,6 +63,7 @@ function parse(hash) {
   }
   const [, page = '', arg = ''] = hash.match(/^#\/([a-z]*)\/?(.*)$/) ?? [];
   if (!page) return { home: true };
+  if (page === 'settings') return { settings: true };
   return { spec: COURSES.updated, page, arg };
 }
 
@@ -66,6 +71,8 @@ async function route() {
   if (stopPage) { stopPage(); stopPage = null; }
   const hash = location.hash || '#/';
   const r = parse(hash);
+  if (r.settings) return renderSettings(frame(null), lastHash, go);
+  lastHash = hash;
   if (r.home) return renderHome(frame(null));
 
   const { spec, page, arg } = r;
@@ -104,7 +111,7 @@ async function sync() {
   if (!signedIn()) return;
   if (!(await enforceAccess())) return;
   obeyMinBuild();
-  pullSignupSwitch();
+  pullSwitches();
   await syncAll();
   if (routing && quietScreen()) route();
 }

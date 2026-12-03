@@ -16,27 +16,40 @@ const ENVS = {
     SESSION_KEY: 'pptest-session',
     SHELL_CACHE_PREFIX: 'pptest-shell-',
     AUDIO_CACHE: 'pptest-audio-v1',
-    WIPE_LEGACY: false,          // never touches the live app's storage
     TEST_COPY: true,
     ALLOW_SIGNUP: false,         // sign-in only
+    PREFS_KEY: 'pptest-prefs',   // personal settings, this copy only
+    /* The test archive's own storage (tools/build.mjs swaps these into archive/), so the
+       test copy can never overwrite or wipe the live app's local data on the same site. */
+    ARCHIVE: {
+      localStorage: ['pptest-archive-v1', 'pptest-archive-read', 'pptest-archive-audio-lru'],
+      indexedDB: 'pptest-archive',
+      audioCache: 'pptest-archive-audio-v2',
+    },
   },
   /* What goes to the live address at the switch. The new courses keep their own keys
-     (pp2-), but the sign-in session is the live app's, so nobody is signed out, and a
-     sign-out or a revocation here also clears the archive side's copy of that account. */
+     (pp2-), but the sign-in session is the live app's, so nobody is signed out. */
   prod: {
     NS: 'pp2-',
     SESSION_KEY: 'policy-prep-session',
     SHELL_CACHE_PREFIX: 'policy-prep-b',
     AUDIO_CACHE: 'pp2-audio-v1',
-    WIPE_LEGACY: true,
     TEST_COPY: false,
     ALLOW_SIGNUP: true,          // still subject to app_settings.allow_self_signup
+    PREFS_KEY: 'policy-prep-prefs', // the archive's own key: one setting for both sides
+    /* The archive here IS the live app's storage, names unchanged, so customers keep
+       their progress and sign-in across the switch. */
+    ARCHIVE: {
+      localStorage: ['policy-prep-v1', 'policy-prep-read', 'policy-prep-audio-lru'],
+      indexedDB: 'policy-prep',
+      audioCache: 'policy-prep-audio-v2',
+    },
   },
 };
 
 const E = ENVS[ENV];
 export const {
-  NS, SESSION_KEY, SHELL_CACHE_PREFIX, AUDIO_CACHE, WIPE_LEGACY, TEST_COPY, ALLOW_SIGNUP,
+  NS, SESSION_KEY, SHELL_CACHE_PREFIX, AUDIO_CACHE, TEST_COPY, ALLOW_SIGNUP, PREFS_KEY, ARCHIVE,
 } = E;
 
 /** Build number. The update push compares it with app_release.min_build. */
@@ -45,14 +58,6 @@ export const APP_VERSION = `build ${BUILD}${TEST_COPY ? ' (test)' : ''}`;
 
 /** One phone is one device for every build and the live app: the lock is per phone. */
 export const DEVICE_KEY = 'policy-prep-device';
-
-/** What the archive side (archive/, the live app as it is today) keeps on the phone.
-    Only cleared when WIPE_LEGACY is on. */
-export const LEGACY = {
-  localStorage: ['policy-prep-v1', 'policy-prep-read', 'policy-prep-audio-lru'],
-  indexedDB: 'policy-prep',
-  audioCache: 'policy-prep-audio-v2',
-};
 
 export const SUPABASE_URL = 'https://xmbiqxdozrysvoqxdbns.supabase.co';
 export const SUPABASE_ANON_KEY =

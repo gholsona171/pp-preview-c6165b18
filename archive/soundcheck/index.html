@@ -70,7 +70,7 @@ import { db, signedIn, currentUserId } from '../supa.js';
 
 const BUILD = 49;
 const TONE = new URL('tone-24k-mono.mp3', location.href).href;
-const AUDIO_CACHE = 'policy-prep-audio-v2';
+const AUDIO_CACHE = 'pptest-archive-audio-v2';
 const LISTEN = new URL('../listen/soundcheck-tone.mp3?v=1', location.href).href;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 document.getElementById('ctx').textContent = standalone ? '(running inside the app)' : '(running in a browser tab)';
@@ -80,7 +80,7 @@ const report = (message) => {
   db('client_errors', { method: 'POST', prefer: 'return=minimal',
     body: { user_id: currentUserId(), build: BUILD, message: message.slice(0, 500),
       stack: `standalone=${standalone} controlled=${!!navigator.serviceWorker?.controller}`
-        + ` savedSpeedIndex=${(() => { try { return JSON.parse(localStorage.getItem('policy-prep-prefs')).audioSpeed ?? 0; } catch { return '?'; } })()}`,
+        + ` savedSpeedIndex=${(() => { try { return JSON.parse(localStorage.getItem('pptest-prefs')).audioSpeed ?? 0; } catch { return '?'; } })()}`,
       ua: navigator.userAgent.slice(0, 300) } }).catch(() => {});
 };
 

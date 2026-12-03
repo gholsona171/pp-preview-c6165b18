@@ -1,14 +1,40 @@
 /* The test screen and the finish screen of a course. One question at a time, immediate
    feedback with the reason and the source's own words, Pause keeps the sitting.
-   Answers are saved on the phone as they are given; a finished test is pushed at once. */
+   Answers are saved on the phone as they are given; a finished test is pushed at once.
+   Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119). */
 
 import { href } from './data.js';
 import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
 import { esc, ICONS, plural } from './view.js';
 import { kick } from './sync.js';
+import { unlockedAll, switches, hasRead, speak } from './prefs.js';
 
 const KEYS = 'ABCD';
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
+
+/** Starts a test on part `id` (or on the one in focus with no id), on pwa's rules
+    (startSection, app.js:983-1004): with "study any section" on, any part opens
+    directly; otherwise a passed part is revised and the part in focus runs as normal.
+    If the owner's require_read_first switch is on, a part must have been opened once
+    before its test starts (it opens the reading instead). Returns false when it did nothing. */
+export function beginTest(course, id, go) {
+  const spec = course.spec;
+  const target = id ?? focusId(course);
+  if (!target) return false;
+  if (switches().require_read_first && !hasRead(spec, target)) {
+    alert(`Read ${titleOf(course, target)} first, then take the test on it.`);
+    go(href(spec, 'read', target));
+    return true;
+  }
+  const passed = !!stateOf(course).passed[target];
+  let started;
+  if (unlockedAll()) started = startSession(course, target, true);
+  else if (passed) started = startSession(course, target);
+  else if (target === focusId(course)) started = startSession(course);
+  else return false;
+  if (started) go(href(spec, 'test'));
+  return !!started;
+}
 
 /** Ends the open session now and shows its score (used by Finish and by "End and score"). */
 export function endSession(course, go) {
@@ -55,9 +81,15 @@ export function renderTest(el, course, go) {
       <button class="btn big" style="flex:1" id="next" ${answered ? '' : 'disabled'}>${last ? 'Finish' : 'Next question'}</button>
     </div>`;
   window.scrollTo(0, 0);
+  if (!answered) speak(`${q.stem}. ${q.choices.map((c, n) => `${KEYS[n]}. ${c}`).join('. ')}`);
 
   el.querySelectorAll('[data-n]').forEach((b) => {
-    b.onclick = () => { if (answer(course, Number(b.dataset.n)) !== null) renderTest(el, course, go); };
+    b.onclick = () => {
+      const correct = answer(course, Number(b.dataset.n));
+      if (correct === null) return;
+      renderTest(el, course, go);
+      speak(`${correct ? 'Correct.' : 'Not this time.'} ${q.why || ''}`);
+    };
   });
   el.querySelector('#pause').onclick = () => go(href(course.spec));
   el.querySelector('#next').onclick = () => {
@@ -108,11 +140,8 @@ export function renderResult(el, course, go) {
   const on = (id, fn) => { const b = el.querySelector(`#${id}`); if (b) b.onclick = fn; };
   const done = () => lastResult.delete(spec.id);
   on('home', () => { done(); go(href(spec)); });
-  on('startnext', () => { done(); if (startSession(course)) go(href(spec, 'test')); });
-  on('again', () => {
-    done();
-    // The same part again: revision if it is passed, otherwise it is still the one in focus.
-    const id = stateOf(course).passed[r.policyId] ? r.policyId : null;
-    if (id || focusId(course) === r.policyId) { if (startSession(course, id)) go(href(spec, 'test')); } else go(href(spec));
-  });
+  on('startnext', () => { done(); beginTest(course, null, go); });
+  // The same part again: revision if passed, the part in focus, or any part with
+  // "study any section" on; anything else goes back to Study.
+  on('again', () => { done(); if (!beginTest(course, r.policyId, go)) go(href(spec)); });
 }

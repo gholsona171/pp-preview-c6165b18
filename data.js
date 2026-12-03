@@ -146,13 +146,15 @@ export const loadParts = async (spec) => (await recordOf(spec)).policies;
 /** The readable text of a part, or '' when there is none (kept on the phone, works offline). */
 export const loadReading = async (spec, id) => (await loadParts(spec)).find((p) => p.id === id)?.text ?? '';
 
-/** { doc, page, label } for the part's document, or null. Opened in the app's own viewer. */
+/** { doc, page, label } for the part's original document, or null. Every part with a
+    pdf_doc has one, whatever its status (all 147 Updated policies, each Book 1 pillar);
+    only the owner's show_pdf switch hides it (read.js). Opened in the app's own viewer. */
 export async function sourcePdf(spec, id) {
   const p = (await loadParts(spec)).find((x) => x.id === id);
   if (!p?.pdfDoc) return null;
   return {
     doc: p.pdfDoc, page: p.pdfPage || 1,
-    label: spec.book ? `Open the report${p.pages ? ` at p. ${p.pages[0]}` : ''}` : 'Open the PDF',
+    label: `Open the original PDF${spec.book && p.pages ? ` (pp. ${p.pages[0]}-${p.pages[1]})` : ''}`,
   };
 }
 

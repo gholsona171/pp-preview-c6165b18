@@ -46,7 +46,7 @@ self.addEventListener('activate', (e) => {
    the player then asks for that address and is answered here in byte ranges,
    like any audio on the web. Apple's player needs ranges: given the whole file
    as a blob, an iPad sat at "playing" with its clock frozen at 0:00. */
-const AUDIO_CACHE = 'policy-prep-audio-v2';
+const AUDIO_CACHE = 'pptest-archive-audio-v2';
 let held = { url: null, buf: null };   // the file being played, kept between range requests
 
 async function listen(req) {

@@ -16,7 +16,8 @@ export function renderProgress(el, course, go) {
 
   const row = (i) => {
     const g = i.gate;
-    const best = g.bestPct === null ? 'no full sitting' : `best ${g.bestPct}%`;
+    // Plain words: no full sitting yet reads as not tested yet.
+    const best = g.bestPct === null ? 'not tested yet' : `best: ${g.bestPct}%`;
     const pct = g.coverage.total ? (g.coverage.done / g.coverage.total) * 100 : 0;
     return `<div class="prog-row">
       <div class="row between" style="align-items:flex-start">
@@ -26,7 +27,6 @@ export function renderProgress(el, course, go) {
       <div class="chips">
         <span class="chip ${g.bestPct !== null && g.bestPct >= g.mark ? 'ok' : ''}">${best}</span>
         <span class="chip ${g.coverage.complete ? 'ok' : ''}">answered ${g.coverage.done} of ${g.coverage.total}</span>
-        <span class="chip ${i.cov.complete ? 'ok' : ''}">bank covers ${i.cov.covered} of ${i.cov.total} facts</span>
         ${i.stats.accuracy === null ? '' : `<span class="chip">${i.stats.accuracy}% right overall</span>`}
         ${i.leeches.length ? `<span class="chip warn">${plural(i.leeches.length, 'repeat miss', 'repeat misses')}</span>` : ''}
       </div>
@@ -36,7 +36,7 @@ export function renderProgress(el, course, go) {
     </div>`;
   };
 
-  el.innerHTML = `<div class="top"><h1>Progress</h1></div>
+  el.innerHTML = `<div class="top"><h1>Progress</h1><a class="pill-btn" href="#/settings" style="display:inline-flex;align-items:center;text-decoration:none">Settings</a></div>
     <div class="stack" style="margin-top:8px">
       <div class="card"><div class="stat3">
         <div><div class="n">${o.passed}/${o.total}</div><div class="l">passed</div></div>
