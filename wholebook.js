@@ -15,13 +15,13 @@ export const chaptersOf = (spec, meta) => (Array.isArray(meta?.chapters) ? meta.
 
 export async function renderListen(el, course, go) {
   const spec = course.spec;
-  el.innerHTML = `<div class="top"><button class="pill-btn" id="back">‹ ${esc(spec.name)}</button></div>
+  el.innerHTML = `<div class="top"><button class="pill-btn" id="back" data-tour="l-back">‹ ${esc(spec.name)}</button></div>
     <h1 class="hero" style="font-size:24px;margin:8px 0 4px">Listen to the whole report</h1>
     <div class="meta" id="lsub">Loading the chapters...</div>
     <div class="stack" style="margin-top:14px">
-      <div id="playerslot"></div>
+      <div id="playerslot" data-tour="l-player"></div>
       <h2 class="sec" style="margin:8px 0 0">Chapters</h2>
-      <div class="stack tight" id="chapterlist"></div>
+      <div class="stack tight" id="chapterlist" data-tour="l-chapters"></div>
     </div>`;
   window.scrollTo(0, 0);
   el.querySelector('#back').onclick = () => go(href(spec));

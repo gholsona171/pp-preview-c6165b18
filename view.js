@@ -38,7 +38,7 @@ export const TABS = [
 /** The tab bar of one course (data.js COURSES): its tabs link inside that course. */
 export function tabBar(active, spec) {
   return `<nav class="tabs" aria-label="${esc(spec.name)} sections">${TABS.map(([id, name]) =>
-    `<a href="${esc(href(spec, id))}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}${name}</a>`).join('')}</nav>`;
+    `<a href="${esc(href(spec, id))}" data-tour="tab-${id}" ${id === active ? 'aria-current="page"' : ''}>${ICONS[id]}${name}</a>`).join('')}</nav>`;
 }
 
 /** Status text for a policy or pillar row. */

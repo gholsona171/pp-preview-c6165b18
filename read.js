@@ -30,8 +30,8 @@ export function renderReadList(el, course, go) {
 
   el.innerHTML = `<div class="top"><h1>Read</h1></div>
     <div class="meta" style="margin-bottom:12px">${count(course, o.total)}. Reading is open for every one, locked or not.</div>
-    <input class="search" id="q" type="search" placeholder="Find a ${one(course)}" aria-label="Find a ${one(course)}" value="${esc(query)}">
-    <div id="groups">${groups || `<div class="meta" style="margin-top:16px">No ${one(course)} matches.</div>`}</div>`;
+    <input class="search" id="q" type="search" placeholder="Find a ${one(course)}" aria-label="Find a ${one(course)}" data-tour="rl-search" value="${esc(query)}">
+    <div id="groups" data-tour="rl-list">${groups || `<div class="meta" style="margin-top:16px">No ${one(course)} matches.</div>`}</div>`;
 
   const input = el.querySelector('#q');
   input.oninput = () => {
@@ -71,14 +71,14 @@ export async function renderReadPolicy(el, course, id, go) {
   const info = policyInfo(course, id);
   const word = one(course);
   const action = stateOf(course).open
-    ? '<button class="btn" id="resume">Resume paused test</button>'
-    : info.status === 'focus' ? `<button class="btn" id="start">Start test · ${plural(info.count, 'question')}</button>`
-    : info.status === 'passed' ? `<button class="btn ghost" id="start">Revise · ${plural(info.count, 'question')}</button>`
-    : info.status === 'open' ? `<button class="btn ghost" id="start">Start test · ${plural(info.count, 'question')}</button>`
+    ? '<button class="btn" id="resume" data-tour="p-start">Resume paused test</button>'
+    : info.status === 'focus' ? `<button class="btn" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
+    : info.status === 'passed' ? `<button class="btn ghost" id="start" data-tour="p-start">Revise · ${plural(info.count, 'question')}</button>`
+    : info.status === 'open' ? `<button class="btn ghost" id="start" data-tour="p-start">Start test · ${plural(info.count, 'question')}</button>`
     : info.status === 'locked' ? `<div class="meta small">Locked until the ${word} before it is passed. Reading is open.</div>`
     : `<div class="meta small">Questions for this ${word} are still being written.</div>`;
 
-  el.innerHTML = `<div class="top"><button class="pill-btn" id="back">‹ All ${many(course)}</button>
+  el.innerHTML = `<div class="top" data-tour="p-back"><button class="pill-btn" id="back">‹ All ${many(course)}</button>
       <span class="small ${info.status === 'passed' ? 'tealtxt' : info.status === 'focus' ? 'warntxt' : 'mutetxt'}">${esc(statusText(info))}</span></div>
     <h1 class="hero" style="font-size:26px;margin:8px 0 4px">${esc(p.title)}</h1>
     <div class="row" style="flex-wrap:wrap;gap:8px">${changeChip(p.status)}<span class="meta">${esc(p.detail ? `${p.detail} · ${p.source}` : p.source)}</span></div>
@@ -87,7 +87,7 @@ export async function renderReadPolicy(el, course, id, go) {
       <div id="pdfslot"></div>
       ${action}
     </div>
-    <article class="reading" id="text"><p class="meta">Loading the text...</p></article>`;
+    <article class="reading" id="text" data-tour="p-text"><p class="meta">Loading the text...</p></article>`;
   window.scrollTo(0, 0);
 
   const on = (bid, fn) => { const b = el.querySelector(`#${bid}`); if (b) b.onclick = fn; };
@@ -103,7 +103,7 @@ export async function renderReadPolicy(el, course, id, go) {
   const slot = el.querySelector('#pdfslot');
   // The owner's show_pdf switch hides the original documents (pwa applySettings, app.js:1307).
   if (pdf && switches().show_pdf !== false) {
-    slot.innerHTML = `<a class="btn ghost wide" id="pdf" href="${esc(href(spec, 'pdf', id))}"
+    slot.innerHTML = `<a class="btn ghost wide" id="pdf" data-tour="p-pdf" href="${esc(href(spec, 'pdf', id))}"
       style="text-decoration:none">${esc(pdf.label)}</a>`;
   } else slot.remove();
   el.querySelector('#text').innerHTML = text.trim() ? formatReading(text) : `<p class="meta">No reading text for this ${word} yet.</p>`;

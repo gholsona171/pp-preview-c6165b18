@@ -37,11 +37,11 @@ export async function renderHome(el) {
       <div class="hero">Pick up where<br>you left off</div>
     </div>
     <div class="stack" style="padding:32px 0 0">
-      <a class="card card-link" href="archive/" style="display:block">
+      <a class="card card-link" href="archive/" style="display:block" data-tour="home-archive">
         <div class="card-title" style="color:var(--text2)">Archive</div>
         <div class="meta">Original 80 policies, as they were</div>
       </a>
-      <a class="card hot card-link" href="#/study">
+      <a class="card hot card-link" href="#/study" data-tour="home-updated">
         ${u ? ring(u.passed, u.total, 64, `${u.passed} of ${u.total} policies passed`) : ''}
         <div><div class="card-title">Updated</div>
           <div class="meta">${u ? `${plural(u.total, 'policy', 'policies')} · ` : ''}exam style · mock exam</div>
@@ -57,10 +57,10 @@ export async function renderHome(el) {
         ${b.course ? (p ? `<div class="small tealtxt" style="margin-top:6px">${p.passed} of ${plural(p.total, b.course.unit[0], b.course.unit[1])} passed</div>` : '')
           : '<div class="small warntxt" style="margin-top:6px">Coming soon</div>'}`;
       return b.course
-        ? `<a class="card card-link book" href="#/book/${b.n}" style="display:block">${inner}</a>`
-        : `<div class="card book soon">${inner}</div>`;
+        ? `<a class="card card-link book" href="#/book/${b.n}" style="display:block" data-tour="home-book${b.n}">${inner}</a>`
+        : `<div class="card book soon" data-tour="home-soon">${inner}</div>`;
     }).join('')}</div>
-    <div class="card" style="margin-top:22px">
+    <div class="card" style="margin-top:22px" data-tour="home-account">
       <div class="meta small">Signed in as <span class="strong">${esc(currentEmail() ?? '')}</span></div>
       <div class="meta small" style="margin-top:4px">${esc(APP_VERSION)}${status.text ? ` · ${esc(status.text)}` : ''}</div>
       <a class="btn quiet wide" href="#/settings" style="margin-top:12px;text-decoration:none">Study settings</a>

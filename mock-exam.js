@@ -108,18 +108,18 @@ export function mountMockExam(el, {
   function intro() {
     const past = history().slice(-5).reverse();
     const count = Math.min(ITEMS, pool.length);
-    paint(`<div class="card focus">
+    paint(`<div class="card focus" data-tour="e-intro">
         <div class="label">Timed mock exam</div>
         <div class="card-big">${count} questions · ${MINUTES / 60} hours</div>
         <div class="meta2" style="margin-top:6px">Drawn from every policy. No answers are shown until you turn it in.
           There is no penalty for guessing, so answer everything. The clock keeps running if you leave.
           Nothing here clears or locks a policy.</div>
         <div class="row" style="margin-top:14px">
-          <button id="mockstart" class="btn" ${count ? '' : 'disabled'}>Start the exam</button>
+          <button id="mockstart" data-tour="e-start" class="btn" ${count ? '' : 'disabled'}>Start the exam</button>
           <button id="mockexit" class="btn ghost">Back</button>
         </div>
       </div>
-      ${past.length ? `<div class="card"><div class="label">Past exams</div><div class="mx-list">${past.map((h) =>
+      ${past.length ? `<div class="card" data-tour="e-past"><div class="label">Past exams</div><div class="mx-list">${past.map((h) =>
         `<div><span>${esc(new Date(h.at).toLocaleDateString())}</span><span>${h.right} of ${h.asked} · ${h.pct}%</span></div>`).join('')}</div></div>` : ''}`);
     on('mockstart', () => { state.exam = newExam(pool, now()); save(); question(); });
     on('mockexit', () => onExit?.());
@@ -152,11 +152,11 @@ export function mountMockExam(el, {
       <div class="stem">${esc(q.stem)}</div>
       <div class="stack tight" id="mockchoices">${q.choices.map((c, n) => `<button class="choice${x.picks[x.i] === n ? ' picked' : ''}"
         data-n="${n}" aria-pressed="${x.picks[x.i] === n}"><span class="k">${KEYS[n]}</span><span>${esc(c)}</span></button>`).join('')}</div>
-      <div class="row">
+      <div class="row" data-tour="m-ctl">
         <button id="mockback" class="btn quiet" ${x.i ? '' : 'disabled'}>Back</button>
         <button id="mocknext" class="btn">${last ? 'Review' : 'Next'}</button>
       </div>
-      <div class="row">
+      <div class="row" data-tour="m-ctl">
         <button id="mockflag" class="btn quiet" aria-pressed="${x.flags[x.i]}">${x.flags[x.i] ? 'Marked · unmark' : 'Mark for later'}</button>
         <button id="mocksheet" class="btn quiet">Answer sheet</button>
       </div>`);
@@ -182,7 +182,7 @@ export function mountMockExam(el, {
           `<button data-go="${n}" class="${p === null ? 'blank' : ''}${x.flags[n] ? ' flag' : ''}">${n + 1}${x.flags[n] ? '*' : ''} ${p === null ? '-' : KEYS[p]}</button>`).join('')}</div>
       </div>
       <div class="card stack" id="mockend">
-        <button id="mockturnin" class="btn">Turn in the exam</button>
+        <button id="mockturnin" data-tour="m-turnin" class="btn">Turn in the exam</button>
         <button id="mockreturn" class="btn quiet">Keep working</button>
       </div>`);
     el.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { x.i = Number(b.dataset.go); save(); question(); }; });

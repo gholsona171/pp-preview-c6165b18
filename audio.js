@@ -194,6 +194,18 @@ function stop() {
   paint();
 }
 
+/** Silences the narration from outside a card (the welcome tour, tour.js): pauses it and
+    cancels a download still on its way, so nothing starts playing after the person has
+    moved on. The saved place is left to the caller. */
+export function stopNarration() {
+  loadSeq++;
+  pausedByUser++;
+  const a = el();
+  if (a) a.pause();
+  if ($('audplay')) $('audplay').disabled = false;
+  paint();
+}
+
 function remember() {
   const a = el();
   if (!audioFor || !(a.duration > 0)) return;
@@ -254,12 +266,12 @@ function controls(many) {
       <div class="row between small mutetxt"><span id="audcur">0:00</span><span id="auddur">--:--</span></div>
       <div class="audctl">
         <button class="btn quiet" id="audback" aria-label="Back 15 seconds">-15s</button>
-        <button class="btn" id="audplay">Play</button>
+        <button class="btn" id="audplay" data-tour="p-play">Play</button>
         <button class="btn quiet" id="audstop">Stop</button>
         <button class="btn quiet" id="audfwd" aria-label="Forward 30 seconds">+30s</button>
-        <button class="btn quiet" id="audspeed" aria-label="Playback speed">${speed()}x</button>
+        <button class="btn quiet" id="audspeed" data-tour="p-speed" aria-label="Playback speed">${speed()}x</button>
       </div>
-      ${many ? `<div class="row"><button class="btn quiet" id="audprev">‹ Previous chapter</button>
+      ${many ? `<div class="row" data-tour="a-chapters"><button class="btn quiet" id="audprev">‹ Previous chapter</button>
         <button class="btn quiet" id="audnext">Next chapter ›</button></div>` : ''}
       <div class="meta small" id="audmsg">${HINT}</div>`;
 }
@@ -279,7 +291,7 @@ function mount(slot, ctx) {
     playing = null;
   }
   const many = ctx.list.length > 1;
-  slot.innerHTML = `<div class="card listen stack tight">
+  slot.innerHTML = `<div class="card listen stack tight" data-tour="p-audio">
       <div class="label">Listen</div>
       ${many ? '<div class="strong" id="audtitle"></div>' : ''}
       ${controls(many)}</div>`;
@@ -312,7 +324,7 @@ export function mountAudio(slot, spec, p) {
   if (!slot) return;
   if (!p.hasAudio) {
     current = null;
-    slot.innerHTML = `<div class="card audio"><div class="disc">${ICONS.audio}</div>
+    slot.innerHTML = `<div class="card audio" data-tour="p-audio"><div class="disc">${ICONS.audio}</div>
       <div><div class="strong" style="font-size:15px">Listen</div><div class="meta small">Audio coming. Reading works now.</div></div></div>`;
     return;
   }

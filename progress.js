@@ -36,20 +36,20 @@ export function renderProgress(el, course, go) {
     </div>`;
   };
 
-  el.innerHTML = `<div class="top"><h1>Progress</h1><a class="pill-btn" href="#/settings" style="display:inline-flex;align-items:center;text-decoration:none">Settings</a></div>
+  el.innerHTML = `<div class="top"><h1>Progress</h1><a class="pill-btn" href="#/settings" data-tour="g-settings" style="display:inline-flex;align-items:center;text-decoration:none">Settings</a></div>
     <div class="stack" style="margin-top:8px">
-      <div class="card"><div class="stat3">
+      <div class="card" data-tour="g-stats"><div class="stat3">
         <div><div class="n">${o.passed}/${o.total}</div><div class="l">passed</div></div>
         <div><div class="n">${o.accuracy === null ? '--' : `${o.accuracy}%`}</div><div class="l">right overall</div></div>
         <div><div class="n ${o.repeatMisses ? 'warntxt' : ''}">${o.repeatMisses}</div><div class="l">repeat misses</div></div>
       </div>
       <div class="meta small" style="margin-top:12px;text-align:center">${plural(o.answered, 'answer')} · ${plural(o.sessions, 'finished test')}</div></div>
-      ${mocks.length ? `<div class="card"><div class="label">Mock exams</div><div class="mx-list">${mocks.map((h) =>
+      ${mocks.length ? `<div class="card" data-tour="g-mocks"><div class="label">Mock exams</div><div class="mx-list">${mocks.map((h) =>
         `<div><span>${esc(new Date(h.at).toLocaleDateString())}</span><span>${h.right} of ${h.asked} · ${h.pct}%</span></div>`).join('')}</div></div>` : ''}
     </div>
-    ${groupParts(course, o.infos).map((g) => `<h2 class="sec">${esc(g.name)}</h2>
-      <div class="stack tight">${g.items.map(row).join('')}</div>`).join('')}
-    <div class="card" style="margin-top:22px" id="resetbox">
+    <div data-tour="g-list">${groupParts(course, o.infos).map((g) => `<h2 class="sec">${esc(g.name)}</h2>
+      <div class="stack tight">${g.items.map(row).join('')}</div>`).join('')}</div>
+    <div class="card" style="margin-top:22px" id="resetbox" data-tour="g-reset">
       <div class="label" style="color:var(--dim)">Start over</div>
       <div class="meta" style="margin:4px 0 12px">Clears every answer, test and mock exam in ${esc(spec.name)}, on every device. Nothing else is touched.</div>
       <button class="btn danger wide" id="reset">Start ${esc(spec.name)} over</button>

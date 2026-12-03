@@ -4,7 +4,8 @@
    A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
      (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress),
      and for a book with a whole report: .../report (the full PDF) · .../listen (every chapter).
-   The Archive card leaves for archive/, the live app as it is today, with its own storage. */
+   The Archive card leaves for archive/, the live app as it is today, with its own storage.
+   Once Home has drawn, maybeStartTour shows the welcome tour to an account that has not had it. */
 
 import { COURSES, BOOKS, loadCourse, href } from './data.js';
 import { titleOf, many, count } from './model.js';
@@ -24,6 +25,9 @@ import { claimThisDevice, enforceAccess, obeyMinBuild } from './auth.js';
 import { renderSignIn, tempPasswordWall } from './signin.js';
 import { pullSwitches } from './prefs.js';
 import { renderSettings } from './settings.js';
+import { maybeStartTour } from './tour.js';
+import { startActivity, setActivity } from './activity.js';
+import { renderActivity } from './activity-view.js';
 import './report.js';   // uncaught errors to client_errors, as pwa does
 
 const root = document.getElementById('app');
@@ -65,6 +69,7 @@ function parse(hash) {
   }
   const [, page = '', arg = ''] = hash.match(/^#\/([a-z]*)\/?(.*)$/) ?? [];
   if (!page) return { home: true };
+  if (page === 'activity') return { activity: true, arg };   // master only (activity-view.js checks)
   if (page === 'settings') return { settings: true };
   return { spec: COURSES.updated, page, arg };
 }
@@ -73,9 +78,15 @@ async function route() {
   if (stopPage) { stopPage(); stopPage = null; }
   const hash = location.hash || '#/';
   const r = parse(hash);
+  // Time in use is booked to the side and screen on show (activity.js).
+  setActivity(r.home ? { side: 'home', screen: 'home' }
+    : (r.settings || r.activity) ? { side: 'home', screen: r.settings ? 'settings' : 'activity' }
+    : { side: r.spec.id === 'book1' ? 'book1' : 'updated', screen: r.page });
+  if (r.activity) return renderActivity(frame(null), go, decodeURIComponent(r.arg || ''));
   if (r.settings) return renderSettings(frame(null), lastHash, go);
   lastHash = hash;
-  if (r.home) return renderHome(frame(null));
+  // Home drawn: the welcome tour, once per account (tour.js).
+  if (r.home) return renderHome(frame(null)).then(() => maybeStartTour(go));
 
   const { spec, page, arg } = r;
   const tab = { study: 'study', exam: 'exam', read: 'read', pdf: 'read', progress: 'progress', report: 'study', listen: 'study' }[page] ?? null;
@@ -130,6 +141,7 @@ async function start({ claim }) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
   await tempPasswordWall(root);
   routing = true;
+  startActivity({ side: 'home', screen: 'home' });
   window.addEventListener('hashchange', route);
   route();
 }
