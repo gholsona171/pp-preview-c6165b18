@@ -25,7 +25,8 @@ const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon
   'media.js', 'media-lru.js', 'mock-exam.js', 'model.js', 'pdfview.js', 'prefs.js', 'progress.js',
   'quiz.js', 'read.js', 'report.js', 'settings.js', 'signin.js', 'store.js', 'study.js', 'supa.js',
   'sync.js', 'view.js', 'wholebook.js', 'tour.js', 'tour-steps.js',
-  'activity.js', 'activity-view.js', 'archive-activity.js'];
+  'activity.js', 'activity-view.js', 'archive-activity.js',
+  'board.js', 'suggest.js', 'suggest-inbox.js'];
 
 const SCOPE = new URL('./', self.location.href).pathname;
 const ARCHIVE = `${SCOPE}archive/`;

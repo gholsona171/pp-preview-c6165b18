@@ -3,8 +3,8 @@
    1312-1320, the read-first record 1005-1013).
 
    House rule (owner, binding): the pass rules are constants in engine.js. The only
-   personal dials are the pass mark (50-100) and these switches: reading aloud and
-   "study any section, in any order". Nothing else is a setting.
+   personal dials are the pass mark (50-100) and these switches: reading aloud,
+   "study any section, in any order" and showing the leaderboard. Nothing else is a setting.
 
    Personal prefs keep pwa's shape exactly ({ speak, unlockAll, formats, passMark,
    simple, audioSpeed, audioPos, ... }). In prod they live under the archive's own key
@@ -37,6 +37,10 @@ export const passMark = () => {
   const n = Number(prefs().passMark);
   return Number.isFinite(n) && n >= 50 && n <= 100 ? n : 90;
 };
+
+/** The leaderboard: ON unless this person switched it off (pwa leaderboardOn, app.js:1258;
+    the same pref name, so the switch is shared with the archive side in prod). */
+export const leaderboardOn = () => prefs().leaderboard !== false;
 
 /** Reads a question or a verdict out loud with the phone's own voice, when switched on. */
 export function speak(text) {

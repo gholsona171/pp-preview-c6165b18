@@ -1,13 +1,15 @@
 /* Study tab of a course: overall ring, the part up next (or the paused test), and every
    part with its state (grouped by series on the Updated side). For a book this is the
    book's own screen, #/book/<n>, with the book's title and, above the pillars, "The
-   whole report": the full PDF and the narration chapter by chapter (courses.meta). */
+   whole report": the full PDF and the narration chapter by chapter (courses.meta).
+   At the top, this course's leaderboard when the person has it on (board.js). */
 
 import { href, courseMeta } from './data.js';
 import { overview, groupParts, titleOf, stateOf, one, count } from './model.js';
 import { passMark } from './prefs.js';
 import { esc, ring, statusText } from './view.js';
 import { endSession, beginTest } from './quiz.js';
+import { mountBoard } from './board.js';
 
 /** One part as a tappable row: title (and pages for a book) on the left, state on the right. */
 export function partRow(i) {
@@ -56,6 +58,7 @@ export function renderStudy(el, course, go) {
       <button class="pill-btn" id="switch" data-tour="study-switch">${esc(spec.name)} · switch</button></div>
     ${bookHead}
     <div class="stack" style="margin-top:8px">
+      <div id="boardslot"></div>
       <div class="card ring-card" data-tour="study-ring">
         ${ring(o.passed, o.total, 96, `${o.passed} of ${count(course, o.total)} passed`)}
         <div>
@@ -79,6 +82,7 @@ export function renderStudy(el, course, go) {
   on('readfocus', () => go(href(spec, 'read', focus.id)));
   el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => go(href(spec, 'read', b.dataset.open)); });
   wholeReport(el, course);
+  mountBoard(el.querySelector('#boardslot'), spec);
 }
 
 /** A book's "The whole report" card, once its meta says there is a report or chapters. */

@@ -1,13 +1,15 @@
 /* The test screen and the finish screen of a course. One question at a time, immediate
    feedback with the reason and the source's own words, Pause keeps the sitting.
    Answers are saved on the phone as they are given; a finished test is pushed at once.
-   Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119). */
+   Questions and verdicts are read aloud when that switch is on (pwa/app.js:1093, 1119).
+   Under each verdict, a quiet "Report this question" opens Suggestions with a draft. */
 
 import { href } from './data.js';
 import { answer, advance, finishSession, startSession, titleOf, focusId, stateOf, one } from './model.js';
 import { esc, ICONS, plural } from './view.js';
 import { kick } from './sync.js';
 import { unlockedAll, switches, hasRead, speak } from './prefs.js';
+import { setDraft, reportText } from './suggest.js';
 
 const KEYS = 'ABCD';
 const lastResult = new Map();   // course id -> the last finished test's result, for #/result
@@ -74,7 +76,8 @@ export function renderTest(el, course, go) {
       ${answered ? `<div class="feedback" role="status">
         ${S.choice === q.answer ? '<b class="ok">Correct.</b>' : `<b class="no">Not this time.</b> The answer is ${KEYS[q.answer]}.`}
         ${esc(q.why || '')}
-        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>` : ''}</div>` : ''}
+        ${q.cite ? `<div class="cite">"${esc(q.cite)}"</div>` : ''}</div>
+        <div><button class="quietlink" id="reportq">Report this question</button></div>` : ''}
     </div>
     <div class="qfoot">
       <button class="iconbtn" id="pause" aria-label="Pause">${ICONS.pause}</button>
@@ -92,6 +95,15 @@ export function renderTest(el, course, go) {
     };
   });
   el.querySelector('#pause').onclick = () => go(href(course.spec));
+  // The test stays open: Back on Suggestions returns to this same answered question.
+  const rep = el.querySelector('#reportq');
+  if (rep) {
+    rep.onclick = () => {
+      setDraft(reportText({ course: course.spec.name, part: one(course), id: q.policyId,
+        title: titleOf(course, q.policyId), qid: q.id, stem: q.stem }));
+      go('#/suggest');
+    };
+  }
   el.querySelector('#next').onclick = () => {
     if (advance(course)) renderTest(el, course, go);
     else endSession(course, go);

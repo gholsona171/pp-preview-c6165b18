@@ -104,6 +104,14 @@ function upNext() {
   return { title: 'All clear', text: 'Every policy is passed. Open any one below to read or revise it, or sit a mock exam.' };
 }
 
+/** The leaderboard card, as it shows for this person: named and listed, or not on it. */
+function boardText() {
+  const base = 'The top ten of this course: policies passed and average score. Only people who choose a leaderboard name are listed; others see only the name.';
+  return document.querySelector('[data-lb="noname"]')
+    ? `${base} You have no name yet, so you are not on it: Create a name takes you to Settings.`
+    : `${base} Switch it off in Settings if you would rather not see it.`;
+}
+
 const NAV_WAIT = 9000;   // a screen that loads a course after a tap
 
 /** The steps for this person. ctx (tour.js): { total, bookOpen, bookPdf, bookChapters }. */
@@ -126,11 +134,14 @@ export function build(ctx) {
     text: 'Coming soon. They light up here as soon as they\'re ready, no update needed.' });
   add({ id: 'home-account', where: 'Home', el: 'home-account', title: 'Your account',
     text: 'Who\'s signed in and when you last synced. Study settings, Account & settings (your password) and Sign out live here.' });
+  add({ id: 'home-suggest', where: 'Home', el: 'home-suggest', title: 'Suggestions',
+    text: 'Ideas, problems, a question you think is wrong: write to us here. Replies show up on the same screen.' });
   add({ id: 'home-go', where: 'Home', el: 'home-updated', tap: 'nav', title: 'Let\'s go in', text: 'Tap Updated.' });
 
   /* Study tab */
   add({ id: 'study-switch', where: 'Study tab', el: 'study-switch', wait: NAV_WAIT, title: 'Switch',
     text: 'Takes you back to Home, to jump between Updated, Book 1 and the Archive.' });
+  add({ id: 'study-board', where: 'Study tab', el: 'study-board', wait: 3000, title: 'Leaderboard', text: boardText });
   add({ id: 'study-ring', where: 'Study tab', el: 'study-ring', title: 'Your progress at a glance',
     text: 'How many policies you\'ve passed, how often you\'re right, and any repeat misses to fix.' });
   add({ id: 'study-next', where: 'Study tab', el: 'study-next', title: () => upNext().title, text: () => upNext().text });
@@ -211,9 +222,15 @@ export function build(ctx) {
   add({ id: 'st-pass', where: 'Settings', el: 'st-pass', title: 'Your pass mark', text: '90% is the standard. Set yours anywhere from 50 to 100.' });
   add({ id: 'st-unlock', where: 'Settings', el: 'st-unlock', title: 'Study any section',
     text: 'Off: policies unlock in order. On: jump to any one you want.' });
+  add({ id: 'st-name', where: 'Settings', el: 'st-name', title: 'Your leaderboard name',
+    text: 'Type a name and Save to appear on the leaderboard. Only people who choose a name are listed, and other customers see only that name, never your email.' });
+  add({ id: 'st-board', where: 'Settings', el: 'st-board', title: 'Show the leaderboard',
+    text: 'On: each course shows its top ten on the Study screen. Off hides it from you.' });
+  add({ id: 'st-suggest', where: 'Settings', el: 'st-suggest', title: 'Suggestions',
+    text: 'The same Suggestions screen as on Home: write to us, and read the replies.' });
+  add({ id: 'st-tour', where: 'Settings', el: 'st-tour', title: 'Replay the tour', text: 'See this walkthrough again any time.' });
   add({ id: 'st-account', where: 'Settings', el: 'st-account', title: 'Password and account',
     text: 'Change your password on the Archive side. One sign-in covers both.' });
-  add({ id: 'st-tour', where: 'Settings', el: 'st-tour', title: 'Replay the tour', text: 'See this walkthrough again any time.' });
   add({ id: 'st-back', where: 'Settings', el: 'st-back', tap: 'nav', title: 'Back', text: 'Tap ‹ Back.' });
 
   /* Book 1 */

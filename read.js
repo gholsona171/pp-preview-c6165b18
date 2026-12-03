@@ -9,6 +9,7 @@ import { switches, markRead } from './prefs.js';
 import { esc, statusText, plural } from './view.js';
 import { partRow } from './study.js';
 import { mountAudio } from './audio.js';
+import { mountBest } from './board.js';
 
 const queries = new Map();   // course id -> the text in the search box
 
@@ -82,6 +83,7 @@ export async function renderReadPolicy(el, course, id, go) {
       <span class="small ${info.status === 'passed' ? 'tealtxt' : info.status === 'focus' ? 'warntxt' : 'mutetxt'}">${esc(statusText(info))}</span></div>
     <h1 class="hero" style="font-size:26px;margin:8px 0 4px">${esc(p.title)}</h1>
     <div class="row" style="flex-wrap:wrap;gap:8px">${changeChip(p.status)}<span class="meta">${esc(p.detail ? `${p.detail} · ${p.source}` : p.source)}</span></div>
+    <div id="bestslot" style="margin-top:6px"></div>
     <div class="stack" style="margin:16px 0 20px">
       <div id="audioslot"></div>
       <div id="pdfslot"></div>
@@ -96,6 +98,7 @@ export async function renderReadPolicy(el, course, id, go) {
   on('start', () => beginTest(course, id, go));
   markRead(spec, id);   // opened once: require_read_first is satisfied for this part
   mountAudio(el.querySelector('#audioslot'), spec, p);
+  mountBest(el.querySelector('#bestslot'), spec, id);   // "Best: 100% by NAME" (board.js)
 
   const here = location.hash;
   const [text, pdf] = await Promise.all([loadReading(spec, id), sourcePdf(spec, id).catch(() => null)]);

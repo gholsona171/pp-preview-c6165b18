@@ -1,5 +1,7 @@
 /* Shell: sign-in gate, hash routes, tab bar, mock exam host, sync and updates.
    #/settings: this person's own study settings (from Home and every Progress tab).
+   #/suggest: write to the owner and read the replies (Home, Settings, "Report this question").
+   #/suggestions: the owner's suggestion inbox (master only, linked from Settings).
    Updated side: #/ home · #/study · #/test · #/result · #/exam · #/read · #/read/<id> · #/pdf/<id> · #/progress
    A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
      (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress),
@@ -28,12 +30,15 @@ import { renderSettings } from './settings.js';
 import { maybeStartTour } from './tour.js';
 import { startActivity, setActivity } from './activity.js';
 import { renderActivity } from './activity-view.js';
+import { renderSuggest } from './suggest.js';
+import { renderInbox } from './suggest-inbox.js';
 import './report.js';   // uncaught errors to client_errors, as pwa does
 
 const root = document.getElementById('app');
 let stopPage = null;   // the exam clock or a PDF drawing of the screen being left
 let routing = false;   // false while the sign-in screen or the password wall is up
 let lastHash = '#/';   // where Settings goes back to
+let hereHash = '#/';   // the screen on show, so Suggestions can go back to whatever opened it
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
@@ -71,6 +76,8 @@ function parse(hash) {
   if (!page) return { home: true };
   if (page === 'activity') return { activity: true, arg };   // master only (activity-view.js checks)
   if (page === 'settings') return { settings: true };
+  if (page === 'suggest') return { suggest: true };
+  if (page === 'suggestions') return { inbox: true };   // master only (suggest-inbox.js checks)
   return { spec: COURSES.updated, page, arg };
 }
 
@@ -78,12 +85,17 @@ async function route() {
   if (stopPage) { stopPage(); stopPage = null; }
   const hash = location.hash || '#/';
   const r = parse(hash);
+  const from = hereHash === hash ? lastHash : hereHash;
+  hereHash = hash;
+  const own = r.settings ? 'settings' : r.activity ? 'activity' : r.suggest ? 'suggest' : r.inbox ? 'suggestions' : null;
   // Time in use is booked to the side and screen on show (activity.js).
   setActivity(r.home ? { side: 'home', screen: 'home' }
-    : (r.settings || r.activity) ? { side: 'home', screen: r.settings ? 'settings' : 'activity' }
+    : own ? { side: 'home', screen: own }
     : { side: r.spec.id === 'book1' ? 'book1' : 'updated', screen: r.page });
   if (r.activity) return renderActivity(frame(null), go, decodeURIComponent(r.arg || ''));
   if (r.settings) return renderSettings(frame(null), lastHash, go);
+  if (r.suggest) return renderSuggest(frame(null), from, go);
+  if (r.inbox) return renderInbox(frame(null), from === '#/suggestions' ? '#/settings' : from, go);
   lastHash = hash;
   // Home drawn: the welcome tour, once per account (tour.js).
   if (r.home) return renderHome(frame(null)).then(() => maybeStartTour(go));
