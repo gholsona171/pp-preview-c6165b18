@@ -25,7 +25,7 @@
    never leaves them behind. */
 
 import { NS } from './config.js';
-import { db, currentUserId, signedIn } from './supa.js';
+import { db, rpc, currentUserId, signedIn } from './supa.js';
 import { COURSES, loadCourse, courseMeta } from './data.js';
 import { titleOf } from './model.js';
 import { prefs, setPref } from './prefs.js';
@@ -95,7 +95,9 @@ const goodQ = (q) => q && Array.isArray(q.choices) && q.choices.length >= 2
     and what Book 1 holds for this account. What the Study screen shows (an Up next, a
     paused test, all clear) is read from the screen when the step comes. */
 export async function tourContext() {
-  const ctx = { total: 0, bookOpen: false, bookPdf: false, bookChapters: false };
+  const ctx = { total: 0, bookOpen: false, bookPdf: false, bookChapters: false, returning: false };
+  // Used the original app before (034 had_old_app): greeted as a free update, else as a welcome.
+  try { ctx.returning = (await rpc('had_old_app')) === true; } catch { /* worded as a welcome */ }
   try { ctx.total = (await loadCourse(COURSES.updated)).policies.length; } catch { /* worded without a number */ }
   try {
     const meta = await courseMeta(COURSES.book1);
@@ -175,6 +177,7 @@ export async function startTour(go, { first = false } = {}) {
 
   const ctx = await tourContext();
   if (run !== r) return;
+  r.ctx = ctx;
   r.steps = build(ctx);
   r.counted = r.steps.filter((s) => !s.onlyIfMissing);
   r.api = {
@@ -193,9 +196,10 @@ export async function startTour(go, { first = false } = {}) {
 function welcome(r) {
   const w = el(`<div class="tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tourwt">
       <button class="tour-x" data-act="skip" aria-label="Close the tour">×</button>
-      <span class="tour-badge">${r.first ? 'Free update' : 'The tour'}</span>
-      <h2 id="tourwt">${r.first ? 'Policy Prep just got bigger' : 'Every button and tab'}</h2>
-      <p>${r.first ? 'Same sign-in, same progress, nothing to pay. ' : ''}We'll walk you through every button and
+      <span class="tour-badge">${!r.first ? 'The tour' : r.ctx?.returning ? 'Free update' : 'Welcome'}</span>
+      <h2 id="tourwt">${!r.first ? 'Every button and tab' : r.ctx?.returning ? 'Policy Prep just got bigger' : 'Welcome to Policy Prep'}</h2>
+      <p>${!r.first ? '' : r.ctx?.returning ? 'Same sign-in, same progress, nothing to pay. '
+        : 'Every current directive, written the way the exam asks, plus the Task Force report. '}We'll walk you through every button and
         tab, about 3 minutes. You tap, we guide. Leave any time with Skip tour.</p>
       <button class="btn big wide" data-act="go">Show me around</button>
       <button class="tour-skip" data-act="skip">Skip, I'll explore</button></div>`);

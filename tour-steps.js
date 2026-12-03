@@ -115,7 +115,9 @@ export function build(ctx) {
   add({ id: 'home-updated', where: 'Home', el: 'home-updated', title: 'Updated',
     text: `All ${ctx.total || 'the'} current directives, with questions written the way the exam asks. This is where you study now.` });
   add({ id: 'home-archive', where: 'Home', el: 'home-archive', title: 'Archive',
-    text: 'The app you know: your original 80 policies and every score, exactly as you left them.' });
+    text: ctx.returning
+      ? 'The app you know: your original 80 policies and every score, exactly as you left them.'
+      : 'The original app: 80 policies in their earlier versions. Study on Updated; the Archive is there for reference.' });
   add({ id: 'home-book1', where: 'Home', el: 'home-book1', title: 'Book 1',
     text: ctx.bookOpen
       ? 'The Task Force report: questions on every part, the whole report to read, and the whole thing narrated.'
