@@ -2,7 +2,8 @@
    #/settings: this person's own study settings (from Home and every Progress tab).
    Updated side: #/ home · #/study · #/test · #/result · #/exam · #/read · #/read/<id> · #/pdf/<id> · #/progress
    A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
-     (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress).
+     (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress),
+     and for a book with a whole report: .../report (the full PDF) · .../listen (every chapter).
    The Archive card leaves for archive/, the live app as it is today, with its own storage. */
 
 import { COURSES, BOOKS, loadCourse, href } from './data.js';
@@ -13,7 +14,8 @@ import { renderStudy } from './study.js';
 import { renderTest, renderResult } from './quiz.js';
 import { renderReadList, renderReadPolicy } from './read.js';
 import { renderProgress } from './progress.js';
-import { renderPdf } from './pdfview.js';
+import { renderPdf, renderReport } from './pdfview.js';
+import { renderListen } from './wholebook.js';
 import { mountMockExam } from './mock-exam.js';
 import { storeFor, mockKey } from './store.js';
 import { signedIn } from './supa.js';
@@ -76,7 +78,7 @@ async function route() {
   if (r.home) return renderHome(frame(null));
 
   const { spec, page, arg } = r;
-  const tab = { study: 'study', exam: 'exam', read: 'read', pdf: 'read', progress: 'progress' }[page] ?? null;
+  const tab = { study: 'study', exam: 'exam', read: 'read', pdf: 'read', progress: 'progress', report: 'study', listen: 'study' }[page] ?? null;
   const el = frame(tab, spec);
   let c;
   try {
@@ -95,6 +97,8 @@ async function route() {
   if (page === 'result') return renderResult(el, c, go);
   if (page === 'read') return arg ? renderReadPolicy(el, c, decodeURIComponent(arg), go) : renderReadList(el, c, go);
   if (page === 'pdf' && arg) { stopPage = renderPdf(el, c, decodeURIComponent(arg), go); return undefined; }
+  if (page === 'report' && spec.book) { stopPage = renderReport(el, c, go); return undefined; }
+  if (page === 'listen' && spec.book) return renderListen(el, c, go);
   if (page === 'progress') return renderProgress(el, c, go);
   if (page === 'exam') { stopPage = mountExam(el, c); return undefined; }
   return go(href(spec));

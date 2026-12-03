@@ -1,23 +1,25 @@
-/* Listen aloud, ported from pwa/app.js (listenUrl, cachedAudio, trimAudioCache, armAudio,
-   paintAudio, loadAudio, audioPlayPause, audioSkip, audioStop, audioRemember,
-   audioSession, audioPosition and the element wiring) with course-aware keys.
+/* Listen aloud, ported from pwa/app.js (armAudio, paintAudio, loadAudio, audioPlayPause,
+   audioSkip, audioStop, audioRemember, audioSession, audioPosition, the trace and
+   client_errors reports 720-760 and the element wiring 1851-1897), built around tracks
+   so one player serves a policy, a pillar, or a book read chapter after chapter.
 
-   The narration is fetched with the user's token from the private course-audio bucket
-   (<course>/<id>.mp3), kept in this build's own audio cache under a listen/ address
-   inside the app's scope, and streamed back by sw.js in byte ranges: Apple's player
-   needs ranges (fed a blob, an iPad sat at "playing" with its clock frozen at 0:00).
-   A sliver of silence played inside the tap unlocks the element on iOS, so the real
-   file can arrive whenever it arrives. One <audio> element lives outside the screens
-   (index.html), so playback carries on while the user moves around the app. */
+   A track (media.js) is one narration file: policyTrack for a policy or pillar,
+   chapterTrack for a chapter of a book. It is downloaded only when Play is pressed,
+   kept in the media cache under its listen/ address, and streamed back by sw.js in
+   byte ranges (Apple's player needs ranges; fed a blob, an iPad sat at "playing" with
+   its clock frozen). A sliver of silence played inside the tap unlocks the element on
+   iOS, so the real file can arrive whenever it arrives. One <audio> element lives
+   outside the screens (index.html), so playback carries on across the app.
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY, NS, AUDIO_CACHE, BUILD } from './config.js';
-import { authToken } from './supa.js';
-import { ICONS } from './view.js';
+   Places are kept in the personal prefs like pwa's: audioPos per track, audioSpeed,
+   and for a book, the chapter last listened to (bookPlace). */
+
+import { BUILD } from './config.js';
+import { ICONS, esc } from './view.js';
 import { reportError } from './report.js';
-import { prefs, setPref } from './prefs.js';   // audioSpeed and audioPos, in pwa's prefs shape
+import { prefs, setPref } from './prefs.js';
+import { fetchToCache, policyTrack } from './media.js';
 
-const KEEP = 12;                       // most-recent narrations kept on the phone
-const LRU_KEY = `${NS}audio-lru`;
 const SPEEDS = [1, 1.25, 1.5, 0.75];
 const SKIP_BACK = 15;
 const SKIP_FWD = 30;
@@ -25,61 +27,31 @@ const HINT = 'Keeps playing with your screen locked - pocket the phone and go.';
 
 const el = () => document.getElementById('policyaudio');
 const $ = (id) => document.getElementById(id);
-let current = null;    // { spec, p } of the reading screen showing the card
-let audioFor = null;   // "<course>/<id>" loaded into the element
+/* A context is one card's list: { id, spec, list: [track], i, album }. `current` is the
+   card on screen; `playing` is the one loaded into the element (they differ once the
+   user moves on while a chapter plays). */
+let current = null;
+let playing = null;
+let audioFor = null;   // track key loaded into the element
+let loadSeq = 0;       // a newer load, or a stop from another card, cancels a download in flight
 let audioUrl = null;   // object URL in use when playing from memory
 let seeking = false;
 let pausedByUser = 0;
 let playingFrom = null;
-
-/* Every step of a start is written down (pwa/app.js:720-733). If sound has not begun
-   twelve seconds after the tap, the whole trace goes to client_errors: beta 46 sat
-   silent on an iPad without a single error to read, because nothing failed. */
 let audioTrace = [];
 let audioT0 = 0;
 const trace = (step) => { audioTrace.push(`${Math.round(performance.now() - audioT0)}ms ${step}`); };
 
 const speed = () => SPEEDS[Number(prefs().audioSpeed) || 0] ?? 1;
-const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const keyOf = (spec, p) => `${spec.id}/${p.id}`;
+const clock = (t) => `${Math.floor(t / 3600) ? `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}` : Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const trackNow = () => (current ? current.list[current.i] : null);
+const say = (t) => { const m = $('audmsg'); if (m) m.textContent = t; };
 
-/** The in-scope address the player streams from; audio_ver busts the cache on a re-narration. */
-const listenUrl = (spec, p) => new URL(`listen/${spec.id}/${p.id}.mp3?v=${p.audioVer ?? 0}`, location.href).href;
+/** The chapter `d` steps from `i` in a list of `n` (-1 previous, +1 next), or null at either end. */
+export const stepChapter = (n, i, d) => (Number.isInteger(i) && i + d >= 0 && i + d < n ? i + d : null);
 
-async function cachedAudio(spec, p) {
-  const cache = await caches.open(AUDIO_CACHE);
-  const key = listenUrl(spec, p);
-  let res = await cache.match(key);
-  if (!res) {
-    const token = await authToken();
-    const live = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/course-audio/${spec.id}/${p.id}.mp3`,
-      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } });
-    if (!live.ok) {
-      throw new Error(live.status === 400 || live.status === 404
-        ? 'No narration on file for this one yet.' : 'Could not fetch the narration. Are you online?');
-    }
-    await cache.put(key, live.clone());
-    res = live;
-    trim(cache, spec, p);
-  }
-  return res;
-}
-
-/** Oldest listens leave the phone first; a superseded version of the one just fetched goes too. */
-async function trim(cache, spec, p) {
-  try {
-    const order = JSON.parse(localStorage.getItem(LRU_KEY) || '[]');
-    const keep = [...new Set([keyOf(spec, p), ...order])].slice(0, KEEP);
-    localStorage.setItem(LRU_KEY, JSON.stringify(keep));
-    for (const req of await cache.keys()) {
-      const m = new URL(req.url).pathname.match(/\/listen\/([^/]+)\/([^/]+)\.mp3$/);
-      if (!m) { await cache.delete(req); continue; }
-      const k = `${m[1]}/${decodeURIComponent(m[2])}`;
-      const ver = Number(new URL(req.url).searchParams.get('v')) || 0;
-      if (!keep.includes(k) || (k === keyOf(spec, p) && ver !== (p.audioVer ?? 0))) await cache.delete(req);
-    }
-  } catch { /* a full cache is survivable; a crashed player is not */ }
-}
+/** Where a book's list starts: the chapter last listened to (bookPlace), else the first. */
+export const startChapter = (tracks, placeKey) => Math.max(0, tracks.findIndex((t) => t.k === placeKey));
 
 const SILENCE = (() => {
   const n = 800;
@@ -94,19 +66,22 @@ const SILENCE = (() => {
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 })();
 
-const say = (t) => { const m = $('audmsg'); if (m) m.textContent = t; };
-
 /** Draws the card from the element's real state. */
 function paint() {
   const a = el();
-  if (!a || !$('audplay') || !current) return;
-  const loaded = audioFor === keyOf(current.spec, current.p) && a.duration > 0;
+  const t = trackNow();
+  if (!a || !$('audplay') || !t) return;
+  const loaded = audioFor === t.k && a.duration > 0;
   $('audplay').textContent = loaded && !a.paused ? 'Pause' : loaded && a.currentTime > 1 ? 'Resume' : 'Play';
   for (const id of ['audseek', 'audback', 'audfwd', 'audstop']) $(id).disabled = !loaded;
   $('audseek').max = String(loaded ? Math.floor(a.duration) : 0);
   if (!seeking) $('audseek').value = String(loaded ? Math.floor(a.currentTime) : 0);
   $('audcur').textContent = clock(seeking ? Number($('audseek').value) : loaded ? a.currentTime : 0);
   $('auddur').textContent = loaded ? clock(a.duration) : '--:--';
+  if ($('audtitle')) $('audtitle').textContent = t.title;
+  if ($('audprev')) $('audprev').disabled = current.i === 0;
+  if ($('audnext')) $('audnext').disabled = current.i >= current.list.length - 1;
+  document.querySelectorAll('[data-chapter]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.chapter) === current.i)));
 }
 
 function watchdog(key) {
@@ -124,73 +99,76 @@ function watchdog(key) {
 }
 
 async function inMemory(res) {
-  const bytes = await res.clone().arrayBuffer();
+  const blob = await res.clone().blob();
   if (audioUrl) URL.revokeObjectURL(audioUrl);
-  audioUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+  audioUrl = URL.createObjectURL(new Blob([blob], { type: 'audio/mpeg' }));
   return audioUrl;
 }
 
-async function load(spec, p) {
+/** Loads and plays the track at ctx.i. `unlock`: still inside a tap (iOS). */
+async function load(ctx, unlock = true) {
   const a = el();
-  const key = keyOf(spec, p);
+  const t = ctx.list[ctx.i];
+  const my = ++loadSeq;
+  const onCard = () => current?.id === ctx.id;
   audioTrace = [];
   audioT0 = performance.now();
-  // Streaming needs the service worker in charge of this page; otherwise play from memory.
   const streamed = !!navigator.serviceWorker?.controller;
-  trace(`tap, build ${BUILD}, ${streamed ? 'stream' : 'memory'}`);
-  a.src = SILENCE;                // still inside the tap: this is the unlock
-  a.play().then(() => trace('unlock played'), (e) => trace(`unlock refused ${e.name}`));
-  $('audplay').disabled = true;
-  say('Loading the narration...');
+  trace(`tap, build ${BUILD}, ${streamed ? 'stream' : 'memory'}, ${t.k}`);
+  if (unlock) {
+    a.src = SILENCE;              // still inside the tap: this is the unlock
+    a.play().then(() => trace('unlock played'), (e) => trace(`unlock refused ${e.name}`));
+  }
+  if (onCard() && $('audplay')) $('audplay').disabled = true;
+  if (onCard()) say(t.bytes ? `Getting the narration (${Math.round(t.bytes / 1048576)} MB the first time)...` : 'Getting the narration...');
   let src;
   try {
-    const res = await cachedAudio(spec, p);
-    if (!current || keyOf(current.spec, current.p) !== key) return;   // they moved on mid-download
-    src = streamed ? listenUrl(spec, p) : await inMemory(res);
+    const res = await fetchToCache(t, (msg) => { if (onCard() && my === loadSeq) say(msg); });
+    if (my !== loadSeq) return;   // something else was started or stopped meanwhile
+    src = streamed ? t.url : await inMemory(res);
     trace(streamed ? 'on the device, streaming it' : 'copied to memory');
   } catch (e) {
     trace(`fetch failed ${e.message}`);
-    say(e.message);
-    if ($('audplay')) $('audplay').disabled = false;
+    if (onCard()) { say(e.message); if ($('audplay')) $('audplay').disabled = false; }
     return;
   }
   if (streamed) {
     // A stream that fails before a single sound falls back to memory, once.
     a.addEventListener('error', async () => {
-      if (audioFor !== key || playingFrom !== null) return;
+      if (audioFor !== t.k || playingFrom !== null) return;
       trace('stream failed, playing from memory');
-      a.src = await inMemory(await cachedAudio(spec, p));
+      a.src = await inMemory(await fetchToCache(t));
       a.play().catch(() => {});
     }, { once: true });
   }
-  // Play is called straight away, never after waiting for metadata: iOS does not read
-  // a file's length until play() has been called.
-  audioFor = key;
-  const pos = Number((prefs().audioPos ?? {})[key]) || 0;
+  // Play straight away, never after waiting for metadata: iOS reads a file's length only after play().
+  audioFor = t.k;
+  playing = ctx;
+  if (ctx.list.length > 1) setPref('bookPlace', { ...(prefs().bookPlace ?? {}), [ctx.spec.id]: t.k });
+  const pos = Number((prefs().audioPos ?? {})[t.k]) || 0;
   if (pos > 5) a.addEventListener('loadedmetadata', () => { a.currentTime = pos - 3; }, { once: true });
   a.pause();                      // the unlocking silence stops before the swap
   a.src = src;
   a.defaultPlaybackRate = a.playbackRate = speed();
-  session(spec, p);
-  say(HINT);
-  $('audplay').disabled = false;   // before play(): on iOS that promise can stay pending forever
+  session(ctx, t);
+  if (onCard()) { say(HINT); if ($('audplay')) $('audplay').disabled = false; }   // before play(): on iOS that promise can stay pending
   paint();
-  watchdog(key);
+  watchdog(t.k);
   trace('play() called');
   a.play().then(() => trace('play resolved'), (e) => {
     trace(`play refused ${e.name}`);
-    say(`Ready - tap Play to start. (${e.name})`);
+    if (onCard()) say(`Ready - tap Play to start. (${e.name})`);
   });
 }
 
 function playPause() {
-  if (!current) return;
+  const t = trackNow();
+  if (!t) return;
   const a = el();
-  const key = keyOf(current.spec, current.p);
-  if (audioFor !== key) { load(current.spec, current.p); return; }
+  if (audioFor !== t.k) { load(current); return; }
   if (a.paused) {
     trace('play tapped again');
-    watchdog(key);
+    watchdog(t.k);
     a.play().then(() => trace('play resolved'), (e) => {
       trace(`play refused on tap ${e.name}`);
       say(`This device would not start the audio (${e.name}).`);
@@ -225,13 +203,26 @@ function remember() {
   setPref('audioPos', pos);
 }
 
-/** Lock screen and Control Center: title, play/pause, stop, skips, scrubber. */
-function session(spec, p) {
+/** Moves context `ctx` to chapter `i`; `play` loads it at once (`unlock` false when
+    no tap is involved, e.g. the end of the previous chapter). */
+function goTo(ctx, i, play, unlock = true) {
+  if (!ctx || i === null || i < 0 || i >= ctx.list.length) return;
+  const next = { ...ctx, i };
+  if (current?.id === ctx.id) current = next;
+  if (audioFor === next.list[i].k) { if (play && el().paused) playPause(); paint(); return; }
+  pausedByUser++;
+  el().pause();
+  paint();
+  if (play) load(next, unlock);
+}
+
+/** Lock screen and Control Center: title, play/pause, stop, skips, chapters, scrubber. */
+function session(ctx, t) {
   if (!('mediaSession' in navigator)) return;
   const a = el();
   const ms = navigator.mediaSession;
   ms.metadata = new MediaMetadata({
-    title: p.title, artist: 'Policy Prep', album: spec.book ? spec.name : 'Policy Prep',
+    title: t.title, artist: 'Policy Prep', album: ctx.album,
     artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }],
   });
   const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch { /* unsupported here */ } };
@@ -241,6 +232,10 @@ function session(spec, p) {
   on('seekbackward', (d) => skip(-(d.seekOffset || SKIP_BACK)));
   on('seekforward', (d) => skip(d.seekOffset || SKIP_FWD));
   on('seekto', (d) => { a.currentTime = d.seekTime; paint(); });
+  const many = ctx.list.length > 1;
+  const step = (d) => () => { if (playing) goTo(playing, stepChapter(playing.list.length, playing.i, d), true, false); };
+  on('previoustrack', many ? step(-1) : null);
+  on('nexttrack', many ? step(1) : null);
 }
 
 function position() {
@@ -254,18 +249,8 @@ function position() {
   } catch { /* a lock screen that cannot show position is not worth a crash */ }
 }
 
-/** The Listen card of one part, drawn into `slot`. Without narration: "Audio coming". */
-export function mountAudio(slot, spec, p) {
-  if (!slot) return;
-  current = { spec, p };
-  if (!p.hasAudio) {
-    slot.innerHTML = `<div class="card audio"><div class="disc">${ICONS.audio}</div>
-      <div><div class="strong" style="font-size:15px">Listen</div><div class="meta small">Audio coming. Reading works now.</div></div></div>`;
-    return;
-  }
-  slot.innerHTML = `<div class="card listen stack tight">
-      <div class="label">Listen</div>
-      <input type="range" id="audseek" min="0" max="0" step="1" value="0" disabled aria-label="Position in the narration">
+function controls(many) {
+  return `<input type="range" id="audseek" min="0" max="0" step="1" value="0" disabled aria-label="Position in the narration">
       <div class="row between small mutetxt"><span id="audcur">0:00</span><span id="auddur">--:--</span></div>
       <div class="audctl">
         <button class="btn quiet" id="audback" aria-label="Back 15 seconds">-15s</button>
@@ -274,14 +259,30 @@ export function mountAudio(slot, spec, p) {
         <button class="btn quiet" id="audfwd" aria-label="Forward 30 seconds">+30s</button>
         <button class="btn quiet" id="audspeed" aria-label="Playback speed">${speed()}x</button>
       </div>
-      <div class="meta small" id="audmsg">${HINT}</div></div>`;
-  // Reopening the one already loaded leaves it playing; any other part stops it.
-  if (audioFor && audioFor !== keyOf(spec, p)) {
+      ${many ? `<div class="row"><button class="btn quiet" id="audprev">‹ Previous chapter</button>
+        <button class="btn quiet" id="audnext">Next chapter ›</button></div>` : ''}
+      <div class="meta small" id="audmsg">${HINT}</div>`;
+}
+
+/** Shows context `ctx` in `slot`. What is playing carries on if it belongs to this
+    card (the same part, or a chapter of this book, which the card then shows); anything
+    else stops, as opening another policy does in pwa (armAudio). */
+function mount(slot, ctx) {
+  const mine = audioFor ? ctx.list.findIndex((t) => t.k === audioFor) : -1;
+  current = mine >= 0 ? { ...ctx, i: mine } : ctx;
+  if (audioFor && mine < 0) {
+    loadSeq++;
     const a = el();
     a.pause(); a.removeAttribute('src'); a.load();
     if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
     audioFor = null;
+    playing = null;
   }
+  const many = ctx.list.length > 1;
+  slot.innerHTML = `<div class="card listen stack tight">
+      <div class="label">Listen</div>
+      ${many ? '<div class="strong" id="audtitle"></div>' : ''}
+      ${controls(many)}</div>`;
   $('audplay').onclick = playPause;
   $('audback').onclick = () => skip(-SKIP_BACK);
   $('audfwd').onclick = () => skip(SKIP_FWD);
@@ -292,6 +293,10 @@ export function mountAudio(slot, spec, p) {
     el().defaultPlaybackRate = el().playbackRate = SPEEDS[i];
     $('audspeed').textContent = `${SPEEDS[i]}x`;
   };
+  if (many) {
+    $('audprev').onclick = () => goTo(current, stepChapter(current.list.length, current.i, -1), true);
+    $('audnext').onclick = () => goTo(current, stepChapter(current.list.length, current.i, 1), true);
+  }
   // Dragging shows where you would land; letting go is the jump.
   $('audseek').addEventListener('input', () => { seeking = true; paint(); });
   $('audseek').addEventListener('change', () => {
@@ -302,7 +307,34 @@ export function mountAudio(slot, spec, p) {
   paint();
 }
 
-/* The element's own events, wired once. */
+/** The Listen card of one part. Without narration: "Audio coming". */
+export function mountAudio(slot, spec, p) {
+  if (!slot) return;
+  if (!p.hasAudio) {
+    current = null;
+    slot.innerHTML = `<div class="card audio"><div class="disc">${ICONS.audio}</div>
+      <div><div class="strong" style="font-size:15px">Listen</div><div class="meta small">Audio coming. Reading works now.</div></div></div>`;
+    return;
+  }
+  const t = policyTrack(spec, p);
+  mount(slot, { id: t.k, spec, list: [t], i: 0, album: spec.book ? spec.name : 'Policy Prep' });
+}
+
+/** A book read chapter after chapter: the player in `slot`, the chapter list in
+    `listEl`. Starts at the chapter last listened to. */
+export function mountChapters(slot, listEl, spec, tracks, album) {
+  if (!slot || !tracks.length) return;
+  const start = startChapter(tracks, (prefs().bookPlace ?? {})[spec.id]);
+  mount(slot, { id: `book:${spec.id}`, spec, list: tracks, i: start, album });
+  if (listEl) {
+    listEl.innerHTML = tracks.map((t, n) => `<button class="prow chapter" data-chapter="${n}" aria-current="${n === current.i}">
+      <span class="t">${esc(t.title)}</span><span class="s">${t.bytes ? `${Math.round(t.bytes / 1048576)} MB` : ''}</span></button>`).join('');
+    listEl.querySelectorAll('[data-chapter]').forEach((b) => { b.onclick = () => goTo(current, Number(b.dataset.chapter), true); });
+    paint();
+  }
+}
+
+/* The element's own events, wired once. At the end of a chapter the next one follows. */
 function wire() {
   const a = el();
   if (!a) return;
@@ -311,6 +343,12 @@ function wire() {
   }
   a.addEventListener('playing', () => { playingFrom = a.currentTime; if (audioFor) say(HINT); });
   a.addEventListener('seeked', () => { if (!a.paused) playingFrom = a.currentTime; });
+  a.addEventListener('ended', () => {
+    const next = playing ? stepChapter(playing.list.length, playing.i, 1) : null;
+    if (!audioFor || next === null) return;
+    const pos = { ...(prefs().audioPos ?? {}) }; delete pos[audioFor]; setPref('audioPos', pos);
+    goTo(playing, next, true, false);
+  });
   for (const ev of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'suspend', 'abort', 'emptied']) {
     a.addEventListener(ev, () => { if (audioTrace.length < 60) trace(`event ${ev}`); });
   }
@@ -325,4 +363,3 @@ function wire() {
   a.addEventListener('timeupdate', () => { if (!audioFor) return; remember(); paint(); });
 }
 wire();
-

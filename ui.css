@@ -214,3 +214,9 @@ nav.tabs a[aria-current="page"] { color: var(--teal); }
 .toggle[aria-pressed="true"] { border-color: var(--teal-line); }
 .toggle[aria-pressed="true"] .sw { background: var(--teal-bg); }
 .toggle[aria-pressed="true"] .sw::after { left: 21px; background: var(--teal); }
+/* PDF pages drawn as they come into view; the book's chapter list */
+.pdfpage { display: flex; align-items: center; justify-content: center; background: var(--card); border-radius: 8px;
+  margin-bottom: 10px; overflow: hidden; }
+.pdfpages .pdfpage img { margin: 0; border-radius: 0; }
+.prow.chapter[aria-current="true"] { border-color: var(--teal-line); }
+.prow.chapter[aria-current="true"] .t { color: var(--teal); }

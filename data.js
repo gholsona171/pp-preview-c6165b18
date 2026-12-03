@@ -73,10 +73,12 @@ async function fetchCourse(id, rev) {
   const policies = await dbAll(`course_policies?select=id,title,sort_order,version,body_text,source_ref,status,has_audio,audio_ver,pdf_doc,pdf_page,pages&course=${c}&published=is.true&order=sort_order,id`);
   const items = await dbAll(`course_policy_items?select=policy_id,item_id,label,type,quote&course=${c}&order=policy_id,item_id`);
   const questions = await dbAll(`course_questions?select=id,policy_id,item_id,kind,stem,choices,answer,why,cite,avoid&course=${c}&order=policy_id,id`);
+  // The course's own meta: a book's chapter list and whole-report PDF (book-audio contract).
+  const courseRow = await db(`courses?select=meta&id=${c}`);
   // All three arrive or nothing changes: a half pull is never stored.
   if (![policies, items, questions].every(Array.isArray)) throw new Error('the course came back incomplete');
   const record = {
-    rev, uid: currentUserId(), at: Date.now(),
+    rev, uid: currentUserId(), at: Date.now(), meta: courseRow?.[0]?.meta ?? {},
     policies: policies.map((p) => {
       const pages = pagesOf(p);
       return {
@@ -139,6 +141,9 @@ export async function refreshContent(spec, rev) {
   records.set(spec.id, Promise.resolve(rec));
   return true;
 }
+
+/** The course's meta (courses.meta): for a book { chapters: [...], full_pdf: {...} }. */
+export const courseMeta = async (spec) => (await recordOf(spec)).meta ?? {};
 
 /** Parts in exam order: [{ id, title, status, source, detail, ... }]. */
 export const loadParts = async (spec) => (await recordOf(spec)).policies;

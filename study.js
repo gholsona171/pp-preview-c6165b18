@@ -1,9 +1,9 @@
 /* Study tab of a course: overall ring, the part up next (or the paused test), and every
    part with its state (grouped by series on the Updated side). For a book this is the
-   book's own screen, #/book/<n>, with the book's title. The report itself opens per
-   pillar from the Read screen (each pillar is its own document on the server). */
+   book's own screen, #/book/<n>, with the book's title and, above the pillars, "The
+   whole report": the full PDF and the narration chapter by chapter (courses.meta). */
 
-import { href } from './data.js';
+import { href, courseMeta } from './data.js';
 import { overview, groupParts, titleOf, stateOf, one, count } from './model.js';
 import { passMark } from './prefs.js';
 import { esc, ring, statusText } from './view.js';
@@ -67,6 +67,7 @@ export function renderStudy(el, course, go) {
         </div>
       </div>
       ${upNext}
+      ${spec.book ? '<div id="wholeslot"></div>' : ''}
     </div>
     ${groups}`;
 
@@ -77,4 +78,25 @@ export function renderStudy(el, course, go) {
   on('startfocus', () => beginTest(course, null, go));
   on('readfocus', () => go(href(spec, 'read', focus.id)));
   el.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => go(href(spec, 'read', b.dataset.open)); });
+  wholeReport(el, course);
 }
+
+/** A book's "The whole report" card, once its meta says there is a report or chapters. */
+async function wholeReport(el, course) {
+  const slot = el.querySelector('#wholeslot');
+  if (!slot) return;
+  const here = location.hash;
+  const meta = await courseMeta(course.spec).catch(() => ({}));
+  if (location.hash !== here || !slot.isConnected) return;
+  const chapters = Array.isArray(meta.chapters) ? meta.chapters : [];
+  const pdf = meta.full_pdf?.path ? meta.full_pdf : null;
+  if (!pdf && !chapters.length) { slot.remove(); return; }
+  const mbOf = (b) => (b ? ` · ${Math.round(b / 1048576)} MB` : '');
+  slot.innerHTML = `<div class="card stack tight">
+      <div class="label">The whole report</div>
+      <div class="meta2">Every page and every chapter, not only the pillars.</div>
+      ${pdf ? `<a class="btn ghost wide" id="wholepdf" href="${esc(href(course.spec, 'report'))}" style="text-decoration:none">Read the whole report (PDF${mbOf(pdf.bytes)})</a>` : ''}
+      ${chapters.length ? `<a class="btn ghost wide" id="wholelisten" href="${esc(href(course.spec, 'listen'))}" style="text-decoration:none">Listen to the whole report (${chapters.length} chapters)</a>` : ''}
+    </div>`;
+}
+
