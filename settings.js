@@ -8,7 +8,7 @@
 
    Cards, in order:
    - Yours: read aloud, the pass mark, study any section.
-   - Leaderboard: the leaderboard name (set_display_name, 021; read back from the person's
+   - Leaderboard: the leaderboard name (set_display_name, 021; Remove my name, clear_display_name, 036; read back from the person's
      own profiles row) and "Show the leaderboard". Owner, 3 Dec 2026: only people who
      choose a name are on the board (035), and others see only that name.
    - Help: Suggestions (suggest.js) and Replay the tour (tour.js).
@@ -60,12 +60,14 @@ export function renderSettings(el, back, go) {
             <button class="btn ghost" id="prefNameSave" style="flex:0 0 auto">Save</button>
           </div>
           <div class="meta small" id="prefNameMsg" role="status">${NO_NAME}</div>
+          <button class="btn quiet wide" id="prefNameClear" hidden>Remove my name</button>
           <div class="meta small">Only people who choose a name are listed. Other customers see only that name,
-            never your email. 2 to 24 letters, numbers, spaces, dots or dashes.</div>
+            never your email. 2 to 24 letters, numbers, spaces, dots or dashes. Remove my name takes you off
+            the board; your progress stays.</div>
         </div>
         <div class="stack tight" data-tour="st-board">
           ${toggle('prefBoard', leaderboardOn(), 'Show the leaderboard')}
-          <div class="meta small">The top ten of each course, on its Study screen. This only hides it from you.</div>
+          <div class="meta small">The top five of each course (See all for ten), on its Study screen. This only hides it from you.</div>
         </div>
       </div>
       <div class="card stack tight">
@@ -100,6 +102,7 @@ export function renderSettings(el, back, go) {
     if (!name || !$('prefName')) return;
     if (!$('prefName').value) $('prefName').value = name;
     $('prefNameMsg').textContent = `You appear as ${name}.`;
+    $('prefNameClear').hidden = false;
   }).catch(() => {});
   $('prefNameSave').onclick = async () => {
     const name = $('prefName').value.trim();
@@ -109,11 +112,26 @@ export function renderSettings(el, back, go) {
       const r = await rpc('set_display_name', { p_name: name });
       $('prefName').value = r?.name ?? name;
       $('prefNameMsg').textContent = `You appear as ${r?.name ?? name}.`;
+      $('prefNameClear').hidden = false;
       forgetBoards();
     } catch (e) {
       $('prefNameMsg').textContent = navigator.onLine ? e.message : 'Needs a connection. Try again on signal.';
     }
     $('prefNameSave').disabled = false;
+  };
+  // Owner, 3 Dec 2026: people can take their name off the board (clear_display_name, 036).
+  $('prefNameClear').onclick = async () => {
+    $('prefNameClear').disabled = true;
+    try {
+      await rpc('clear_display_name');
+      $('prefName').value = '';
+      $('prefNameMsg').textContent = `Name removed. ${NO_NAME}`;
+      $('prefNameClear').hidden = true;
+      forgetBoards();
+    } catch (e) {
+      $('prefNameMsg').textContent = navigator.onLine ? e.message : 'Needs a connection. Try again on signal.';
+    }
+    $('prefNameClear').disabled = false;
   };
   $('prefBoard').onclick = function () { setPref('leaderboard', flip(this)); forgetBoards(); };
   $('prefSpeak').onclick = function () { setSpeak(flip(this)); };

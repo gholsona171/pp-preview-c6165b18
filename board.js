@@ -36,24 +36,29 @@ const rowHtml = (r, n) => `<div class="lbrow${r.me ? ' me' : ''}">
     <span class="nums">${plural(Number(r.passed) || 0, 'passed', 'passed')}${r.avg_pct != null ? ` · ${r.avg_pct}%` : ''}</span>
   </div>`;
 
+const SHOWN = 5;   // Owner, 3 Dec 2026: the card sits under Up next and shows the top 5; See all opens the 10
+
 /** The card's inner HTML for one board. Exported for the dev checks. */
 export function boardHtml(b) {
   const me = b.me ?? {};
   const named = typeof me.name === 'string' && me.name.trim() !== '';
-  const listed = b.overall.some((r) => r.me);
-  const rows = b.overall.length ? b.overall.map(rowHtml).join('')
+  const inTop = b.overall.slice(0, SHOWN).some((r) => r.me);
+  const rows = b.overall.length ? b.overall.slice(0, SHOWN).map(rowHtml).join('')
     : '<div class="meta small">No one is on this board yet.</div>';
+  const more = b.overall.length > SHOWN
+    ? `<div class="lb" id="lbmore" hidden>${b.overall.slice(SHOWN).map((r, i) => rowHtml(r, i + SHOWN)).join('')}</div>
+       <button class="btn quiet wide" id="lball" aria-expanded="false">See all ${b.overall.length}</button>` : '';
   const mine = !named
     ? `<div class="meta2 small" data-lb="noname">You are not on the board. Only people who choose a leaderboard name are listed.</div>
        <a class="btn ghost wide" href="#/settings" id="lbname" style="text-decoration:none">Create a name</a>`
-    : listed ? ''
+    : inTop ? ''
     : `<div class="meta small" data-lb="rank">You: ${me.rank ? `#${me.rank}, ` : ''}${plural(Number(me.passed) || 0, 'passed', 'passed')}${me.rank ? '' : ' (not ranked until you pass one)'}</div>`;
   return `<div class="label">Leaderboard</div>
     <div class="meta small">Other customers see only the name each person chose, never an email.</div>
-    <div class="lb">${rows}</div>${mine}`;
+    <div class="lb">${rows}</div>${more}${mine}`;
 }
 
-/** Fills `slot` (a placeholder on Study) with the board card, or removes it. */
+/** Fills `slot` (a placeholder on Study, under Up next) with the board card, or removes it. */
 export async function mountBoard(slot, spec) {
   if (!slot) return;
   if (!leaderboardOn()) { slot.remove(); return; }
@@ -64,6 +69,14 @@ export async function mountBoard(slot, spec) {
   slot.className = 'card stack tight';
   slot.dataset.tour = 'study-board';
   slot.innerHTML = boardHtml(b);
+  const all = slot.querySelector('#lball');
+  if (all) all.onclick = () => {
+    const box = slot.querySelector('#lbmore');
+    const open = box.hidden;
+    box.hidden = !open;
+    all.setAttribute('aria-expanded', String(open));
+    all.textContent = open ? `Top ${SHOWN} only` : `See all ${b.overall.length}`;
+  };
 }
 
 /** "Best: 100% by NAME" for one part on its policy page, when anyone named holds it. */

@@ -106,7 +106,7 @@ function upNext() {
 
 /** The leaderboard card, as it shows for this person: named and listed, or not on it. */
 function boardText() {
-  const base = 'The top ten of this course: policies passed and average score. Only people who choose a leaderboard name are listed; others see only the name.';
+  const base = 'The top five of this course (See all shows ten): policies passed and average score. Only people who choose a leaderboard name are listed; others see only the name.';
   return document.querySelector('[data-lb="noname"]')
     ? `${base} You have no name yet, so you are not on it: Create a name takes you to Settings.`
     : `${base} Switch it off in Settings if you would rather not see it.`;
@@ -141,10 +141,10 @@ export function build(ctx) {
   /* Study tab */
   add({ id: 'study-switch', where: 'Study tab', el: 'study-switch', wait: NAV_WAIT, title: 'Switch',
     text: 'Takes you back to Home, to jump between Updated, Book 1 and the Archive.' });
-  add({ id: 'study-board', where: 'Study tab', el: 'study-board', wait: 3000, title: 'Leaderboard', text: boardText });
   add({ id: 'study-ring', where: 'Study tab', el: 'study-ring', title: 'Your progress at a glance',
     text: 'How many policies you\'ve passed, how often you\'re right, and any repeat misses to fix.' });
   add({ id: 'study-next', where: 'Study tab', el: 'study-next', title: () => upNext().title, text: () => upNext().text });
+  add({ id: 'study-board', where: 'Study tab', el: 'study-board', wait: 3000, title: 'Leaderboard', text: boardText });
   add({ id: 'study-list', where: 'Study tab', el: 'study-list', title: 'Every policy, by series',
     text: 'Passed (with your score), in focus or locked. Tap any one to open it.' });
   add({ id: 'study-read', where: 'Study tab', el: 'study-read', wait: 1500, tap: 'nav', title: 'Read and listen', text: 'Tap Read · Listen.' });
@@ -223,9 +223,9 @@ export function build(ctx) {
   add({ id: 'st-unlock', where: 'Settings', el: 'st-unlock', title: 'Study any section',
     text: 'Off: policies unlock in order. On: jump to any one you want.' });
   add({ id: 'st-name', where: 'Settings', el: 'st-name', title: 'Your leaderboard name',
-    text: 'Type a name and Save to appear on the leaderboard. Only people who choose a name are listed, and other customers see only that name, never your email.' });
+    text: 'Type a name and Save to appear on the leaderboard. Only people who choose a name are listed, and other customers see only that name, never your email. Remove my name takes you off again; your progress stays.' });
   add({ id: 'st-board', where: 'Settings', el: 'st-board', title: 'Show the leaderboard',
-    text: 'On: each course shows its top ten on the Study screen. Off hides it from you.' });
+    text: 'On: each course shows its top five (See all for ten) on the Study screen. Off hides it from you.' });
   add({ id: 'st-suggest', where: 'Settings', el: 'st-suggest', title: 'Suggestions',
     text: 'The same Suggestions screen as on Home: write to us, and read the replies.' });
   add({ id: 'st-tour', where: 'Settings', el: 'st-tour', title: 'Replay the tour', text: 'See this walkthrough again any time.' });

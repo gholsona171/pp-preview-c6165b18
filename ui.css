@@ -280,5 +280,6 @@ textarea.search.sugtext { padding: 12px 14px; line-height: 1.45; resize: vertica
 .lbrow .who { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text2); }
 .lbrow .nums { flex-shrink: 0; font-size: 12px; color: var(--dim); white-space: nowrap; }
 .lbrow.me .who { color: var(--text); font-weight: 600; }
+.lb[hidden], .btn[hidden] { display: none; }   /* See all rows, Remove my name: these classes set display, which beats the hidden attribute */
 .quietlink { display: inline-block; margin: 0; min-height: 32px; padding: 6px 0; border: 0; background: none;
   color: var(--mute); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }

@@ -2,7 +2,7 @@
    part with its state (grouped by series on the Updated side). For a book this is the
    book's own screen, #/book/<n>, with the book's title and, above the pillars, "The
    whole report": the full PDF and the narration chapter by chapter (courses.meta).
-   At the top, this course's leaderboard when the person has it on (board.js). */
+   Under Up next, this course's leaderboard (top 5, See all for 10) when the person has it on (board.js). */
 
 import { href, courseMeta } from './data.js';
 import { overview, groupParts, titleOf, stateOf, one, count } from './model.js';
@@ -58,7 +58,6 @@ export function renderStudy(el, course, go) {
       <button class="pill-btn" id="switch" data-tour="study-switch">${esc(spec.name)} · switch</button></div>
     ${bookHead}
     <div class="stack" style="margin-top:8px">
-      <div id="boardslot"></div>
       <div class="card ring-card" data-tour="study-ring">
         ${ring(o.passed, o.total, 96, `${o.passed} of ${count(course, o.total)} passed`)}
         <div>
@@ -70,6 +69,7 @@ export function renderStudy(el, course, go) {
         </div>
       </div>
       ${upNext}
+      <div id="boardslot"></div>
       ${spec.book ? '<div id="wholeslot"></div>' : ''}
     </div>
     <div data-tour="study-list">${groups}</div>`;
