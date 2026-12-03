@@ -10,9 +10,10 @@
    file can arrive whenever it arrives. One <audio> element lives outside the screens
    (index.html), so playback carries on while the user moves around the app. */
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY, NS, AUDIO_CACHE } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, NS, AUDIO_CACHE, BUILD } from './config.js';
 import { authToken } from './supa.js';
 import { ICONS } from './view.js';
+import { reportError } from './report.js';
 
 const KEEP = 12;                       // most-recent narrations kept on the phone
 const LRU_KEY = `${NS}audio-lru`;
@@ -30,6 +31,13 @@ let audioUrl = null;   // object URL in use when playing from memory
 let seeking = false;
 let pausedByUser = 0;
 let playingFrom = null;
+
+/* Every step of a start is written down (pwa/app.js:720-733). If sound has not begun
+   twelve seconds after the tap, the whole trace goes to client_errors: beta 46 sat
+   silent on an iPad without a single error to read, because nothing failed. */
+let audioTrace = [];
+let audioT0 = 0;
+const trace = (step) => { audioTrace.push(`${Math.round(performance.now() - audioT0)}ms ${step}`); };
 
 function prefs() { try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; } }
 function setPref(k, v) { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs(), [k]: v })); } catch { /* not kept */ } }
@@ -110,7 +118,10 @@ function watchdog(key) {
   setTimeout(() => {
     const progressed = playingFrom !== null && a.currentTime - playingFrom > 0.5;
     if (audioFor !== key || pausedByUser !== pauses || progressed) return;
-    say('The narration has not started. Tap Play to try again.');
+    trace(`watchdog: paused=${a.paused} t=${a.currentTime.toFixed(1)} ready=${a.readyState}`
+      + ` net=${a.networkState} err=${a.error?.code ?? '-'} dur=${a.duration}`);
+    say('The narration has not started. A report has been sent - tap Play to try again.');
+    reportError(`audio did not start on ${key}`, audioTrace.join('\n'));
   }, 12000);
 }
 
@@ -124,9 +135,13 @@ async function inMemory(res) {
 async function load(spec, p) {
   const a = el();
   const key = keyOf(spec, p);
+  audioTrace = [];
+  audioT0 = performance.now();
+  // Streaming needs the service worker in charge of this page; otherwise play from memory.
   const streamed = !!navigator.serviceWorker?.controller;
+  trace(`tap, build ${BUILD}, ${streamed ? 'stream' : 'memory'}`);
   a.src = SILENCE;                // still inside the tap: this is the unlock
-  a.play().catch(() => {});
+  a.play().then(() => trace('unlock played'), (e) => trace(`unlock refused ${e.name}`));
   $('audplay').disabled = true;
   say('Loading the narration...');
   let src;
@@ -134,7 +149,9 @@ async function load(spec, p) {
     const res = await cachedAudio(spec, p);
     if (!current || keyOf(current.spec, current.p) !== key) return;   // they moved on mid-download
     src = streamed ? listenUrl(spec, p) : await inMemory(res);
+    trace(streamed ? 'on the device, streaming it' : 'copied to memory');
   } catch (e) {
+    trace(`fetch failed ${e.message}`);
     say(e.message);
     if ($('audplay')) $('audplay').disabled = false;
     return;
@@ -143,14 +160,17 @@ async function load(spec, p) {
     // A stream that fails before a single sound falls back to memory, once.
     a.addEventListener('error', async () => {
       if (audioFor !== key || playingFrom !== null) return;
+      trace('stream failed, playing from memory');
       a.src = await inMemory(await cachedAudio(spec, p));
       a.play().catch(() => {});
     }, { once: true });
   }
+  // Play is called straight away, never after waiting for metadata: iOS does not read
+  // a file's length until play() has been called.
   audioFor = key;
   const pos = Number((prefs().audioPos ?? {})[key]) || 0;
   if (pos > 5) a.addEventListener('loadedmetadata', () => { a.currentTime = pos - 3; }, { once: true });
-  a.pause();
+  a.pause();                      // the unlocking silence stops before the swap
   a.src = src;
   a.defaultPlaybackRate = a.playbackRate = speed();
   session(spec, p);
@@ -158,7 +178,11 @@ async function load(spec, p) {
   $('audplay').disabled = false;   // before play(): on iOS that promise can stay pending forever
   paint();
   watchdog(key);
-  a.play().catch((e) => say(`Ready - tap Play to start. (${e.name})`));
+  trace('play() called');
+  a.play().then(() => trace('play resolved'), (e) => {
+    trace(`play refused ${e.name}`);
+    say(`Ready - tap Play to start. (${e.name})`);
+  });
 }
 
 function playPause() {
@@ -167,8 +191,13 @@ function playPause() {
   const key = keyOf(current.spec, current.p);
   if (audioFor !== key) { load(current.spec, current.p); return; }
   if (a.paused) {
+    trace('play tapped again');
     watchdog(key);
-    a.play().catch((e) => say(`This device would not start the audio (${e.name}).`));
+    a.play().then(() => trace('play resolved'), (e) => {
+      trace(`play refused on tap ${e.name}`);
+      say(`This device would not start the audio (${e.name}).`);
+      reportError(`audio play refused on tap: ${e.name}: ${e.message}`, audioTrace.join('\n'));
+    });
   } else { pausedByUser++; a.pause(); }
 }
 
@@ -284,7 +313,17 @@ function wire() {
   }
   a.addEventListener('playing', () => { playingFrom = a.currentTime; if (audioFor) say(HINT); });
   a.addEventListener('seeked', () => { if (!a.paused) playingFrom = a.currentTime; });
-  a.addEventListener('error', () => { if (audioFor) say(`This device could not play the narration (error ${a.error?.code}).`); });
+  for (const ev of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'suspend', 'abort', 'emptied']) {
+    a.addEventListener(ev, () => { if (audioTrace.length < 60) trace(`event ${ev}`); });
+  }
+  // A file the device cannot decode says so on the card and in the error table.
+  a.addEventListener('error', () => {
+    if (!audioFor) return;
+    const code = a.error?.code;
+    say(`This device could not play the narration (error ${code}).`);
+    trace(`element error ${code}`);
+    reportError(`audio element error ${code} on ${audioFor}: ${a.error?.message ?? ''}`, audioTrace.join('\n'));
+  });
   a.addEventListener('timeupdate', () => { if (!audioFor) return; remember(); paint(); });
 }
 wire();

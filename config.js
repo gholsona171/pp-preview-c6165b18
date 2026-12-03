@@ -18,6 +18,7 @@ const ENVS = {
     AUDIO_CACHE: 'pptest-audio-v1',
     WIPE_LEGACY: false,          // never touches the live app's storage
     TEST_COPY: true,
+    ALLOW_SIGNUP: false,         // sign-in only
   },
   /* What goes to the live address at the switch. The new courses keep their own keys
      (pp2-), but the sign-in session is the live app's, so nobody is signed out, and a
@@ -29,11 +30,14 @@ const ENVS = {
     AUDIO_CACHE: 'pp2-audio-v1',
     WIPE_LEGACY: true,
     TEST_COPY: false,
+    ALLOW_SIGNUP: true,          // still subject to app_settings.allow_self_signup
   },
 };
 
 const E = ENVS[ENV];
-export const { NS, SESSION_KEY, SHELL_CACHE_PREFIX, AUDIO_CACHE, WIPE_LEGACY, TEST_COPY } = E;
+export const {
+  NS, SESSION_KEY, SHELL_CACHE_PREFIX, AUDIO_CACHE, WIPE_LEGACY, TEST_COPY, ALLOW_SIGNUP,
+} = E;
 
 /** Build number. The update push compares it with app_release.min_build. */
 export const BUILD = 100;

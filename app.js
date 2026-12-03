@@ -17,10 +17,13 @@ import { mountMockExam } from './mock-exam.js';
 import { storeFor, mockKey } from './store.js';
 import { signedIn } from './supa.js';
 import { syncAll, kick } from './sync.js';
-import { renderSignIn, claimThisDevice, enforceAccess, obeyMinBuild } from './auth.js';
+import { claimThisDevice, enforceAccess, obeyMinBuild } from './auth.js';
+import { renderSignIn, tempPasswordWall, pullSignupSwitch } from './signin.js';
+import './report.js';   // uncaught errors to client_errors, as pwa does
 
 const root = document.getElementById('app');
 let stopPage = null;   // the exam clock or a PDF drawing of the screen being left
+let routing = false;   // false while the sign-in screen or the password wall is up
 
 const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
 
@@ -101,17 +104,23 @@ async function sync() {
   if (!signedIn()) return;
   if (!(await enforceAccess())) return;
   obeyMinBuild();
+  pullSignupSwitch();
   await syncAll();
-  if (quietScreen()) route();
+  if (routing && quietScreen()) route();
 }
 
-function start({ claim }) {
-  window.addEventListener('hashchange', route);
-  route();
-  if (claim) claimThisDevice();   // no await: the server enforces regardless; this just explains
+/* Signed in: the device claim and the first sync start at once (the server enforces
+   regardless), but no screen is drawn until the temporary-password wall, if any, has
+   been passed: a killed app must not dodge the wall on relaunch (pwa/app.js:2011). */
+async function start({ claim }) {
+  if (claim) claimThisDevice();   // no await: this just explains a refusal
   sync();
   window.addEventListener('online', () => sync());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  await tempPasswordWall(root);
+  routing = true;
+  window.addEventListener('hashchange', route);
+  route();
 }
 
 if (signedIn()) start({ claim: true });

@@ -4,7 +4,6 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, SESSION_KEY, DEVICE_KEY } from './conf
    Ported from pwa/supa.js. Differences, all on purpose:
    - the session key comes from config.js (test copy: its own key, so signing out of the
      test copy never signs out the live app; prod: the live app's key);
-   - no sign-up and no password change: this build signs existing accounts in, nothing else;
    - the PDF call takes a course and a document (get_course_pdf). */
 
 /* This phone's identity, minted once on first run and shared with the live app (the
@@ -62,7 +61,31 @@ export async function signIn(email, password) {
   return d;
 }
 
+/** Self sign-up (pwa/supa.js signUp). Only offered where the build and the owner's
+    allow_self_signup switch both allow it (auth.js). */
+export async function signUp(email, password) {
+  const d = await authCall('signup', { email, password });
+  // With email confirmation on, signup returns no tokens: the account exists but is not
+  // usable until confirmed. Say so rather than silently appearing to work.
+  if (d.access_token) setSession({ ...d, expires_at: Date.now() + (d.expires_in ?? 3600) * 1000 });
+  return d;
+}
+
 export function signOut() { setSession(null); }
+
+/** Changes the signed-in account's own password (pwa/supa.js changePassword). The token
+    is the account, so this cannot be aimed at anyone else. */
+export async function changePassword(newPassword) {
+  const token = await fresh();
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: 'PUT',
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.msg || data.error_description || data.message || 'that password was refused');
+  return true;
+}
 
 /** Keeps the token alive so the app does not log itself out mid-week. */
 async function fresh() {

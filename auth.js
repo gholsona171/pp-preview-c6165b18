@@ -1,6 +1,6 @@
-/* Sign-in, the device lock, revocation and the update push, ported from pwa/app.js
-   (doAuth, claimThisDevice, enforceAccess, obeyMinBuild, the sign-out wiring).
-   No sign-up and no buying here: accounts are made by the master on the archive side.
+/* The device lock, revocation, the update push and leaving, ported from pwa/app.js
+   (claimThisDevice 1636, enforceAccess 1664, obeyMinBuild 1289, the sign-out wiring 1728).
+   The sign-in screen and the temporary-password wall are in signin.js.
 
    Wiping: every key this build owns starts with NS; the device id is shared on purpose
    and is never wiped. Only the prod build (WIPE_LEGACY) also clears the archive side's
@@ -8,12 +8,12 @@
    touches the live app's storage. The page is then reloaded, so nothing of the old
    account survives in memory either; the reason rides across in sessionStorage. */
 
-import { signIn, signOut, rpc, db, deviceId, deviceLabel } from './supa.js';
-import { NS, BUILD, TEST_COPY, WIPE_LEGACY, LEGACY, AUDIO_CACHE } from './config.js';
+import { signOut, rpc, db, deviceId, deviceLabel } from './supa.js';
+import { NS, BUILD, WIPE_LEGACY, LEGACY, AUDIO_CACHE } from './config.js';
 import { clearAllContent } from './content-cache.js';
-import { esc } from './view.js';
 
-const MSG_KEY = `${NS}authmsg`;
+/** Where the reason for a sign-out waits across the reload (read by signin.js). */
+export const MSG_KEY = `${NS}authmsg`;
 
 async function wipeLocal() {
   try {
@@ -87,38 +87,4 @@ export async function obeyMinBuild() {
   } catch { return; }
   navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {});
   location.reload();
-}
-
-/** The sign-in screen. `onIn` runs once this device holds the account's slot. */
-export function renderSignIn(root, onIn) {
-  let msg = '';
-  try { msg = sessionStorage.getItem(MSG_KEY) || ''; sessionStorage.removeItem(MSG_KEY); } catch { /* none */ }
-  root.innerHTML = `<main><div style="padding:56px 4px 0">
-      <div class="eyebrow">Policy Prep</div>
-      <div class="hero">Sign in</div>
-    </div>
-    <form class="stack" id="authform" style="padding-top:28px" novalidate>
-      ${TEST_COPY ? '<div class="card"><div class="label" style="color:var(--warn)">Test copy</div><div class="meta2" style="margin-top:4px">This is a private test copy. Sign in with the account you already have.</div></div>' : ''}
-      <input class="search" id="email" type="email" autocomplete="username" placeholder="Email" aria-label="Email">
-      <input class="search" id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
-      <button class="btn big wide" id="signin" type="submit">Sign in</button>
-      <div class="meta2" id="authmsg" role="status">${esc(msg)}</div>
-    </form></main>`;
-  const say = (t) => { root.querySelector('#authmsg').textContent = t; };
-  root.querySelector('#authform').onsubmit = async (e) => {
-    e.preventDefault();
-    // Lowercased: Supabase stores emails lowercase, and a phone keyboard capitalises.
-    const email = root.querySelector('#email').value.trim().toLowerCase();
-    const password = root.querySelector('#password').value;
-    if (!email || !password) { say('Email and password, please.'); return; }
-    say('Signing in...');
-    const btn = root.querySelector('#signin');
-    btn.disabled = true;
-    try {
-      const d = await signIn(email, password);
-      if (!d.access_token) { say('That account is not ready yet. Check your email, then sign in.'); btn.disabled = false; return; }
-      if (!(await claimThisDevice())) return;
-      onIn();
-    } catch (err) { say(err.message); btn.disabled = false; }
-  };
 }

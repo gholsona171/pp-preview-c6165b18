@@ -21,8 +21,8 @@ const CACHE = `${NAMES[ENV].shell}${BUILD}`;
 const AUDIO_CACHE = NAMES[ENV].audio;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'ui.css',
   'app.js', 'audio.js', 'auth.js', 'config.js', 'content-cache.js', 'data.js', 'engine.js', 'home.js',
-  'mock-exam.js', 'model.js', 'pdfview.js', 'progress.js', 'quiz.js', 'read.js', 'store.js',
-  'study.js', 'supa.js', 'sync.js', 'view.js'];
+  'mock-exam.js', 'model.js', 'pdfview.js', 'progress.js', 'quiz.js', 'read.js', 'report.js',
+  'signin.js', 'store.js', 'study.js', 'supa.js', 'sync.js', 'view.js'];
 
 const SCOPE = new URL('./', self.location.href).pathname;
 const ARCHIVE = `${SCOPE}archive/`;
