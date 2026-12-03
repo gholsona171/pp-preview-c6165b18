@@ -1,0 +1,135 @@
+/* Shell: sign-in gate, hash routes, tab bar, mock exam host, sync and updates.
+   Updated side: #/ home · #/study · #/test · #/result · #/exam · #/read · #/read/<id> · #/pdf/<id> · #/progress
+   A book with questions: the same pages under #/book/<n>, whose own screen is its Study tab
+     (#/book/<n> · #/book/<n>/test · .../result · .../exam · .../read · .../read/<id> · .../pdf/<id> · .../progress).
+   The Archive card leaves for archive/, the live app as it is today, with its own storage. */
+
+import { COURSES, BOOKS, loadCourse, href } from './data.js';
+import { titleOf, many, count } from './model.js';
+import { esc, tabBar } from './view.js';
+import { renderHome } from './home.js';
+import { renderStudy } from './study.js';
+import { renderTest, renderResult } from './quiz.js';
+import { renderReadList, renderReadPolicy } from './read.js';
+import { renderProgress } from './progress.js';
+import { renderPdf } from './pdfview.js';
+import { mountMockExam } from './mock-exam.js';
+import { storeFor, mockKey } from './store.js';
+import { signedIn } from './supa.js';
+import { syncAll, kick } from './sync.js';
+import { renderSignIn, claimThisDevice, enforceAccess, obeyMinBuild } from './auth.js';
+
+const root = document.getElementById('app');
+let stopPage = null;   // the exam clock or a PDF drawing of the screen being left
+
+const go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+
+function frame(tab, spec) {
+  root.innerHTML = `<main class="${tab ? 'with-tabs' : ''}" id="main"></main>${tab ? tabBar(tab, spec) : ''}`;
+  return root.querySelector('#main');
+}
+
+function mountExam(el, c) {
+  const spec = c.spec;
+  const store = storeFor(spec);
+  el.innerHTML = `<div class="top" style="margin-bottom:8px"><h1>Exam</h1></div>
+    ${spec.book ? `<div class="meta" style="margin-bottom:12px">${esc(spec.name)} · questions from all ${count(c, c.policies.length)}</div>` : ''}
+    <div id="mock"></div>`;
+  return mountMockExam(el.querySelector('#mock'), {
+    pool: c.policies.flatMap((p) => c.banks[p.id].questions),
+    storageKey: mockKey(spec),
+    titleOf: (id) => titleOf(c, id),
+    history: () => store.mockHistory(),
+    onResult: (r) => { store.addMock(r); kick(spec); },
+    onExit: () => go(href(spec)),
+  });
+}
+
+/** Splits a hash into the course it belongs to and the page inside that course. */
+function parse(hash) {
+  const book = hash.match(/^#\/book\/(\d+)(\/.*)?$/);
+  if (book) {
+    const b = BOOKS.find((x) => String(x.n) === book[1]);
+    if (!b?.course) return { home: true };   // Books 2 and 3 are "coming soon" on the home screen
+    const [, page = '', arg = ''] = (book[2] ?? '').match(/^\/?([a-z]*)\/?(.*)$/) ?? [];
+    return { spec: b.course, page: page || 'study', arg };
+  }
+  const [, page = '', arg = ''] = hash.match(/^#\/([a-z]*)\/?(.*)$/) ?? [];
+  if (!page) return { home: true };
+  return { spec: COURSES.updated, page, arg };
+}
+
+async function route() {
+  if (stopPage) { stopPage(); stopPage = null; }
+  const hash = location.hash || '#/';
+  const r = parse(hash);
+  if (r.home) return renderHome(frame(null));
+
+  const { spec, page, arg } = r;
+  const tab = { study: 'study', exam: 'exam', read: 'read', pdf: 'read', progress: 'progress' }[page] ?? null;
+  const el = frame(tab, spec);
+  let c;
+  try {
+    el.innerHTML = `<div class="loading">Loading the ${many({ spec })}</div>`;
+    c = await loadCourse(spec);
+  } catch (e) {
+    el.innerHTML = `<div class="loading">Could not load the ${many({ spec })}. ${esc(e.message)}</div>
+      <button class="btn ghost wide" id="home">Back to Home</button>`;
+    el.querySelector('#home').onclick = () => go('#/');
+    return undefined;
+  }
+  if ((location.hash || '#/') !== hash) return undefined;   // moved on while loading
+
+  if (page === 'study') return renderStudy(el, c, go);
+  if (page === 'test') return renderTest(el, c, go);
+  if (page === 'result') return renderResult(el, c, go);
+  if (page === 'read') return arg ? renderReadPolicy(el, c, decodeURIComponent(arg), go) : renderReadList(el, c, go);
+  if (page === 'pdf' && arg) { stopPage = renderPdf(el, c, decodeURIComponent(arg), go); return undefined; }
+  if (page === 'progress') return renderProgress(el, c, go);
+  if (page === 'exam') { stopPage = mountExam(el, c); return undefined; }
+  return go(href(spec));
+}
+
+/** Screens that only show totals are redrawn when a sync brings news; a test, an exam,
+    a PDF or a reading screen (which may be playing audio) are never pulled away. */
+function quietScreen() {
+  const r = parse(location.hash || '#/');
+  return r.home || ['study', 'progress'].includes(r.page) || (r.page === 'read' && !r.arg);
+}
+
+async function sync() {
+  if (!signedIn()) return;
+  if (!(await enforceAccess())) return;
+  obeyMinBuild();
+  await syncAll();
+  if (quietScreen()) route();
+}
+
+function start({ claim }) {
+  window.addEventListener('hashchange', route);
+  route();
+  if (claim) claimThisDevice();   // no await: the server enforces regardless; this just explains
+  sync();
+  window.addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+}
+
+if (signedIn()) start({ claim: true });
+else renderSignIn(root, () => start({ claim: false }));
+
+/* Updates. An iPhone home-screen app resumes rather than reloads, so check for a new
+   worker on launch and on return to the foreground, and reload once it takes control. */
+if ('serviceWorker' in navigator) {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+}
