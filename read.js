@@ -102,12 +102,12 @@ export function formatReading(text) {
     let para = [];
     const flush = () => { if (para.length) out.push(`<p>${para.join('<br>')}</p>`); para = []; };
     for (const l of lines) {
-      // A book's diagram (Book 2): [figure data:image/jpeg;base64,...|title|what it says].
+      // A book's picture (Book 2): [figure data:image/jpeg;base64,...|caption|what it says].
       const fig = l.match(/^\[figure (data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+)\|([^|]*)\|([^|]*)\]$/);
       if (fig) {
         flush();
         out.push(`<figure class="fig" data-said="${esc(fig[3])}"><img src="${fig[1]}" alt="${esc(fig[3])}" loading="lazy">
-          <figcaption>Diagram: ${esc(fig[2])}</figcaption></figure>`);
+          <figcaption>${esc(fig[2])}</figcaption></figure>`);
         continue;
       }
       const page = l.match(/^\[p\. (\d+)\]$/);
