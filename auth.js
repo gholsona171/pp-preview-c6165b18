@@ -75,7 +75,7 @@ export async function enforceAccess() {
 
 /* The master's update push. app_release.min_build is the floor; a phone below it reloads
    into the newest build now. Once per app-open per floor, so it can never loop. Read
-   only: this app never writes app_release or app_settings. */
+   only here; the owner sets it on #/controls (owner-controls.js). */
 export async function obeyMinBuild() {
   let floor = 0;
   try {
