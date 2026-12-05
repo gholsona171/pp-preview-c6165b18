@@ -59,6 +59,52 @@ function rank(questions, progress, seed) {
     .map((r) => r.q);
 }
 
+/* Review order (Anton, 5 Dec 2026): review is for what has NOT stuck. A question you
+   have answered right the last SOLID times running has proven itself and drops to the
+   back; the front is taken by what you got wrong last time, then what has not yet held
+   up, the items you have missed most first, and among equals the policies you have
+   found hardest (lowest share right), then the stalest. Nothing here is a dial. */
+const SOLID = 3;
+
+function reviewStats(progress) {
+  const item = new Map();     // itemId -> { seen, wrong, streak, lastAt, correct }
+  const policy = new Map();   // policyId -> { n, right }
+  for (const a of progress.answers.slice().sort((x, y) => x.at - y.at)) {
+    const s = item.get(a.itemId) ?? { seen: 0, wrong: 0, streak: 0, lastAt: 0, correct: false };
+    s.seen++;
+    if (a.correct) s.streak++; else { s.wrong++; s.streak = 0; }
+    s.lastAt = a.at;
+    s.correct = a.correct;
+    item.set(a.itemId, s);
+    if (a.policyId != null) {
+      const p = policy.get(a.policyId) ?? { n: 0, right: 0 };
+      p.n++;
+      if (a.correct) p.right++;
+      policy.set(a.policyId, p);
+    }
+  }
+  return { item, policy };
+}
+
+function rankReview(questions, progress, seed) {
+  const asked = new Set(progress.answers.map((a) => a.questionId));
+  const { item, policy } = reviewStats(progress);
+  const tier = (q, s) => {
+    if (!asked.has(q.id)) return 0;                       // never asked: it has to be met once
+    if (!s || !s.seen) return 0;
+    if (!s.correct) return s.wrong >= CONFIG.LEECH_THRESHOLD ? 1 : 2;   // wrong last time
+    return s.streak < SOLID ? 3 : 4;                      // not yet solid, then proven
+  };
+  const share = (id) => { const p = policy.get(id); return p && p.n ? p.right / p.n : 1; };
+  return shuffle(questions, seed)
+    .map((q) => { const s = item.get(q.itemId); return { q, s, t: tier(q, s), h: share(q.policyId) }; })
+    .sort((x, y) => x.t - y.t
+      || (y.s?.wrong ?? 0) - (x.s?.wrong ?? 0)
+      || x.h - y.h
+      || (x.s?.lastAt ?? 0) - (y.s?.lastAt ?? 0))
+    .map((r) => r.q);
+}
+
 /* Simple mode, added 25 Aug 2026 at Anton's explicit instruction, and he chose
    it knowing it reverses the 20 Aug whole-bank rule FOR THIS MODE ONLY: with
    simple on, a session is the section's key questions and the section can be
@@ -109,7 +155,7 @@ export function buildSession(store, seed = Date.now(), focusId = null,
 
   const passedIds = policies.filter((p) => p.passed && p.id !== current.id).map((p) => p.id);
   const currentPool = rank(lens(store.banks[current.id], simple), store.progress, seed);
-  const reviewPool = rank(passedIds.flatMap((id) => lens(store.banks[id], simple)), store.progress, seed + 1);
+  const reviewPool = rankReview(passedIds.flatMap((id) => lens(store.banks[id], simple)), store.progress, seed + 1);
 
   /* The whole current policy, then review on top in the same 80/20 proportion as
      before. Review rides on top rather than eating into the section, because taking
