@@ -118,7 +118,7 @@ export function renderSettings(el, back, go) {
     $('ownerslot').outerHTML = `<div class="card stack tight" id="ownercard">
         <div class="label">Owner</div>
         <a class="btn quiet wide" href="#/customers" style="text-decoration:none">Customers: add, revoke, devices</a>
-        <a class="btn quiet wide" href="#/controls" style="text-decoration:none">App controls: updates, switches</a>
+        <a class="btn quiet wide" href="#/controls" style="text-decoration:none">App switches: sign-ups, PDF, read first</a>
         <a class="btn quiet wide" href="#/activity" style="text-decoration:none">Activity</a>
         <a class="btn quiet wide" href="#/ownerboard" style="text-decoration:none">My leaderboard</a>
         <a class="btn quiet wide" href="#/suggestions" id="inboxlink" style="text-decoration:none">Suggestions inbox</a>
